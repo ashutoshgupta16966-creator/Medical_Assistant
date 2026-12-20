@@ -7,13 +7,16 @@ import {
   MessageCircle,
   Moon,
   PhoneCall,
+  QrCode,
   ScanLine,
   ShieldAlert,
   ShieldCheck,
   Sun,
+  X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'wouter';
+import { QRCodeSVG } from 'qrcode.react';
 import { useHealthCheck } from '@workspace/api-client-react';
 import { useTheme } from '@/hooks/use-theme';
 import { InstallPromptButton } from '@/components/install-prompt';
@@ -25,9 +28,25 @@ interface MedicalShellProps {
 export function MedicalShell({ children }: MedicalShellProps) {
   const [location] = useLocation();
   const [largeText, setLargeText] = useState(false);
+  const [qrModalOpen, setQrModalOpen] = useState(false);
   const { theme, toggleTheme, isDark } = useTheme();
   const health = useHealthCheck();
   const serviceReady = health.data?.status === 'ok' || health.data?.status === 'healthy';
+  const qrUrl =
+    typeof window !== 'undefined' && window.location.origin && window.location.origin !== 'null'
+      ? window.location.origin
+      : '/';
+
+  useEffect(() => {
+    if (!qrModalOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setQrModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [qrModalOpen]);
 
   return (
     <div
@@ -50,7 +69,7 @@ export function MedicalShell({ children }: MedicalShellProps) {
             </span>
           </Link>
 
-          <div className="flex items-center gap-1.5 sm:gap-2.5">
+          <div className="flex items-center gap-1 sm:gap-2.5">
             {/* 1. Accessibility / Large Text Toggle */}
             <button
               type="button"
@@ -139,6 +158,19 @@ export function MedicalShell({ children }: MedicalShellProps) {
               <MessageCircle size={15} className="shrink-0" />
               <span className="text-[9px] font-bold leading-tight sm:text-xs">Health Chat</span>
             </Link>
+
+            {/* 5. Compact QR Code Button */}
+            <button
+              type="button"
+              onClick={() => setQrModalOpen(true)}
+              className="focus-ring flex flex-col items-center justify-center gap-0.5 rounded-xl border border-[#d6e7eb] bg-white/75 px-2 py-1 text-center text-[#557680] transition-colors hover:bg-white dark:border-[#273942] dark:bg-[#192328] dark:text-[#9bb2b9] dark:hover:bg-[#202d33] dark:hover:text-[#e2e8f0] sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:py-2"
+              aria-label="Show app QR code"
+              title="Show App QR Code"
+              data-testid="button-open-qr"
+            >
+              <QrCode size={15} className="shrink-0" />
+              <span className="text-[9px] font-bold leading-tight sm:text-xs">QR</span>
+            </button>
           </div>
         </div>
       </header>
@@ -212,6 +244,62 @@ export function MedicalShell({ children }: MedicalShellProps) {
         </main>
       </div>
       <InstallPromptButton />
+      {qrModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="qr-modal-title"
+          data-testid="dialog-qr-code"
+          onClick={() => setQrModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-3xl border border-[#d6e7eb] bg-white p-6 text-[#183f3a] shadow-2xl dark:border-[#273942] dark:bg-[#192328] dark:text-[#e5edf0]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e1f3ed] text-[#075e54] dark:bg-[#14362f] dark:text-[#38c8a8]">
+                  <QrCode size={20} aria-hidden="true" />
+                </span>
+                <div>
+                  <h2 id="qr-modal-title" className="font-display text-base font-extrabold">
+                    Open on Mobile
+                  </h2>
+                  <p className="text-xs text-[#607a74] dark:text-[#9bb2b9]">
+                    Scan this QR code to open the app
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQrModalOpen(false)}
+                aria-label="Close QR code modal"
+                data-testid="button-close-qr"
+                className="focus-ring rounded-xl p-1.5 text-[#607a74] transition-colors hover:bg-[#eef9fb] dark:text-[#9bb2b9] dark:hover:bg-[#202d33]"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="mt-5 flex flex-col items-center">
+              <div className="flex items-center justify-center rounded-2xl border border-[#cfe3dc] bg-white p-4 shadow-sm dark:border-[#2a3b42]">
+                <QRCodeSVG
+                  value={qrUrl}
+                  size={216}
+                  bgColor="#ffffff"
+                  fgColor="#000000"
+                  level="M"
+                  title="App QR code"
+                />
+              </div>
+              <p className="mt-3 max-w-full break-all rounded-lg bg-[#f3fafb] px-3 py-1.5 text-center text-xs font-medium text-[#47756b] select-all dark:bg-[#121a1f] dark:text-[#9bb2b9]">
+                {qrUrl}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
