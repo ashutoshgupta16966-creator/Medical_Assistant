@@ -16,6 +16,7 @@ import { useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useHealthCheck } from '@workspace/api-client-react';
 import { useTheme } from '@/hooks/use-theme';
+import { InstallPromptButton } from '@/components/install-prompt';
 
 interface MedicalShellProps {
   children: React.ReactNode;
@@ -203,13 +204,14 @@ export function MedicalShell({ children }: MedicalShellProps) {
           <EmergencyCard />
         </aside>
 
-        <main className="min-w-0 px-5 py-7 sm:px-8 lg:px-12 lg:py-10">
+        <main className="min-w-0 px-5 pb-20 pt-7 sm:px-8 lg:px-12 lg:py-10">
           {children}
           <div className="mt-8 lg:hidden">
             <EmergencyCard />
           </div>
         </main>
       </div>
+      <InstallPromptButton />
     </div>
   );
 }

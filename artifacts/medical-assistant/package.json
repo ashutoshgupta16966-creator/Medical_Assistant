@@ -43,5 +43,8 @@
     "vitest": "^5.0.0",
     "wouter": "^3.3.5",
     "zod": "^3.25.76"
+  },
+  "dependencies": {
+    "qrcode.react": "^4.2.0"
   }
 }

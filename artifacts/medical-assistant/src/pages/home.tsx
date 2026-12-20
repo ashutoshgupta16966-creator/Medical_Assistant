@@ -1,5 +1,6 @@
 import { AlertCircle, BellRing, CalendarDays, CheckCircle2, CircleHelp, Clock3, Info, Mic2, RefreshCcw, ShieldCheck, Sparkles, TriangleAlert, UserRound, Volume2, VolumeX, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import type { ScanAnalysis } from '@workspace/api-client-react';
 import { useAnalyzeScan } from '@workspace/api-client-react';
 import { ScanUploader, type SelectedImage } from '@/components/scan-uploader';
@@ -485,16 +486,34 @@ export function Home({ history, onAddHistory, onUpdateHistory }: HomeProps) {
     setFamilyMember('Myself');
   };
   const hasResult = useMemo(() => Boolean(analysis && image), [analysis, image]);
+  const qrUrl = typeof window !== 'undefined' && window.location.origin && window.location.origin !== 'null' ? window.location.origin : '/';
 
   return (
     <div className="mx-auto max-w-[940px]">
-      <div className="rise-in mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
+      <div className="rise-in mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+        <div className="min-w-0 flex-1">
           <p className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.2em] text-[#3b917c]"><Sparkles size={14} /> A little more clarity</p>
           <h1 className="font-display text-[34px] font-extrabold leading-[1.05] tracking-[-.055em] text-[#173d37] sm:text-[44px]">Because Every Family Deserves to<br className="hidden sm:block" /> Understand Their Medicine.</h1>
           <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-[#718d85]">Scan a medicine or lab report and get a calm, plain-language summary of what matters now.</p>
         </div>
-         {hasResult && <button type="button" onClick={reset} className="focus-ring flex min-h-11 items-center justify-center gap-2 self-start rounded-xl border border-[#cfe3dc] bg-white px-4 py-2.5 text-sm font-bold text-[#47756b] transition-colors hover:bg-[#edf8f3] sm:self-end" data-testid="button-new-scan"><RefreshCcw size={15} /> New scan</button>}
+        <div className="order-first flex flex-col items-end gap-3 self-end sm:order-last sm:self-start">
+          <div className="flex flex-col items-center" data-testid="qr-code-box">
+            <div className="flex h-[100px] w-[100px] items-center justify-center rounded-xl border border-[#cfe3dc] bg-white p-2 shadow-sm dark:border-[#2a3b42]">
+              <QRCodeSVG
+                value={qrUrl}
+                size={84}
+                bgColor="#ffffff"
+                fgColor="#000000"
+                level="M"
+                title="App QR code"
+              />
+            </div>
+            <span className="mt-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#607a74] dark:text-[#8ea9a2]">
+              QR
+            </span>
+          </div>
+          {hasResult && <button type="button" onClick={reset} className="focus-ring flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#cfe3dc] bg-white px-4 py-2.5 text-sm font-bold text-[#47756b] transition-colors hover:bg-[#edf8f3] dark:border-[#273942] dark:bg-[#192328] dark:text-[#a8c5bd] dark:hover:bg-[#202d33]" data-testid="button-new-scan"><RefreshCcw size={15} /> New scan</button>}
+        </div>
       </div>
 
       {!image && !analysis && showOnboardingHint && (

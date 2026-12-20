@@ -23,6 +23,17 @@ if (import.meta.env.VITE_API_URL) {
 
 import './index.css';
 
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator && import.meta.env.MODE !== 'test') {
+  window.addEventListener('load', () => {
+    const base = import.meta.env.BASE_URL.endsWith('/')
+      ? import.meta.env.BASE_URL
+      : `${import.meta.env.BASE_URL}/`;
+    navigator.serviceWorker.register(`${base}sw.js`, { scope: base }).catch(() => {
+      // Ignore service worker registration errors on unsupported origins
+    });
+  });
+}
+
 createRoot(document.getElementById('root')!, {
   // Keeps caught errors off reportError(), which would raise the dev overlay.
   onCaughtError: (error, errorInfo) => {
