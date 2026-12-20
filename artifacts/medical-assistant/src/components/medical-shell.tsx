@@ -25,11 +25,13 @@ interface MedicalShellProps {
   children: React.ReactNode;
 }
 
+const QR_FOOTER_URL = 'https://medical-assistant-lfky.onrender.com';
+
 export function MedicalShell({ children }: MedicalShellProps) {
   const [location] = useLocation();
   const [largeText, setLargeText] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
-  const { theme, toggleTheme, isDark } = useTheme();
+  const { toggleTheme, isDark } = useTheme();
   const health = useHealthCheck();
   const serviceReady = health.data?.status === 'ok' || health.data?.status === 'healthy';
   const qrUrl =
@@ -50,34 +52,52 @@ export function MedicalShell({ children }: MedicalShellProps) {
 
   return (
     <div
-      className={`min-h-[100dvh] bg-[#eef9fb] text-foreground transition-colors duration-200 dark:bg-[#12181B] dark:text-[#e5edf0] ${largeText ? 'large-text' : ''}`}
+      className={`min-h-[100dvh] bg-[#F2F9F8] text-foreground transition-colors duration-200 dark:bg-[#09191C] dark:text-[#EAF6F6] ${largeText ? 'large-text' : ''}`}
       data-text-size={largeText ? 'large' : 'normal'}
     >
-      <header className="sticky top-0 z-30 border-b border-[#d9eaee] bg-[#f5fbfc]/90 backdrop-blur-md transition-colors duration-200 dark:border-[#24343d] dark:bg-[#141d22]/90">
-        <div className="mx-auto flex h-[72px] max-w-[1320px] items-center justify-between px-3 sm:px-8 lg:px-10">
-          <Link href="/" className="focus-ring group flex items-center gap-2.5 sm:gap-3 rounded-lg" data-testid="link-brand">
-            <span className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-[13px] bg-[#075e54] text-[#dff7ef] shadow-[0_8px_20px_rgba(7,94,84,.18)] transition-transform duration-200 group-hover:-rotate-3 dark:bg-[#0c6b60] dark:text-[#e6faf4]">
-              <HeartPulse size={20} strokeWidth={2.1} />
-            </span>
-            <span>
-              <span className="font-display block text-[15px] sm:text-[17px] font-extrabold tracking-[-.03em] text-[#183f3a] dark:text-[#e5edf0]">
-                Medical Assistant
+      <header className="sticky top-0 z-30 border-b border-[#D2E8E4] bg-white/95 backdrop-blur-md transition-colors duration-200 dark:border-[#1F4248] dark:bg-[#0C2125]/95">
+        <div className="mx-auto flex max-w-[1320px] flex-col gap-2 px-3 py-2.5 md:h-[72px] md:flex-row md:items-center md:justify-between md:px-6 md:py-0 lg:px-10">
+          <div className="flex items-center justify-between gap-2">
+            <Link href="/" className="focus-ring group flex min-w-0 items-center gap-2.5 rounded-lg sm:gap-3" data-testid="link-brand">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[13px] bg-gradient-to-br from-[#0D9488] to-[#06B6D4] text-white shadow-[0_8px_20px_rgba(13,148,136,0.22)] transition-transform duration-200 group-hover:-rotate-3 sm:h-10 sm:w-10">
+                <HeartPulse size={20} strokeWidth={2.2} />
               </span>
-              <span className="hidden text-[10px] font-semibold uppercase tracking-[.16em] text-[#76918b] dark:text-[#8ea9a2] sm:block">
-                A clearer next step
+              <span className="min-w-0">
+                <span className="font-display block whitespace-nowrap text-[15px] font-extrabold tracking-[-.03em] text-[#113A36] dark:text-[#ECF9F9] sm:text-[17px]">
+                  Medical Assistant
+                </span>
+                <span className="hidden text-[10px] font-semibold uppercase tracking-[.16em] text-[#5B7D78] dark:text-[#90B8BD] sm:block">
+                  A clearer next step
+                </span>
               </span>
-            </span>
-          </Link>
+            </Link>
 
-          <div className="flex items-center gap-1 sm:gap-2.5">
+            <div
+              className="flex items-center gap-1.5 rounded-full border border-[#D2E8E4] bg-[#F2F9F8] px-2.5 py-1 text-[10px] font-semibold text-[#3C6865] dark:border-[#1F4248] dark:bg-[#102A2E] dark:text-[#A6C8CC] md:hidden"
+              aria-hidden="true"
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  health.isLoading
+                    ? 'soft-pulse bg-[#d2a748]'
+                    : serviceReady
+                    ? 'bg-[#10B981]'
+                    : 'bg-[#d97706]'
+                }`}
+              />
+              {health.isLoading ? 'Checking' : serviceReady ? 'Ready' : 'Offline'}
+            </div>
+          </div>
+
+          <div className="grid w-full grid-cols-5 gap-1.5 md:flex md:w-auto md:items-center md:gap-2">
             {/* 1. Accessibility / Large Text Toggle */}
             <button
               type="button"
               onClick={() => setLargeText((current) => !current)}
-              className={`focus-ring flex flex-col items-center justify-center gap-0.5 rounded-xl border px-2 py-1 text-center transition-colors sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3 sm:py-2 ${
+              className={`focus-ring flex min-h-[42px] flex-col items-center justify-center gap-0.5 rounded-xl border px-1.5 py-1 text-center transition-all md:min-h-0 md:flex-row md:gap-1.5 md:rounded-full md:px-3 md:py-2 ${
                 largeText
-                  ? 'border-[#a8d3dc] bg-[#e0f3f7] text-[#176477] dark:border-[#2f6674] dark:bg-[#15343d] dark:text-[#6ec5d8]'
-                  : 'border-[#d6e7eb] bg-white/75 text-[#5f7a82] hover:bg-white dark:border-[#273942] dark:bg-[#192328] dark:text-[#9bb2b9] dark:hover:bg-[#202d33] dark:hover:text-[#e2e8f0]'
+                  ? 'border-[#0D9488] bg-gradient-to-r from-[#0D9488] to-[#06B6D4] text-white shadow-sm dark:border-[#22D3EE]'
+                  : 'border-[#D2E8E4] bg-[#F2F9F8] text-[#355E5B] hover:bg-[#E4F3F1] dark:border-[#1F4248] dark:bg-[#102A2E] dark:text-[#C4E2E5] dark:hover:bg-[#15373C]'
               }`}
               aria-pressed={largeText}
               data-state={largeText ? 'on' : 'off'}
@@ -86,7 +106,7 @@ export function MedicalShell({ children }: MedicalShellProps) {
               data-testid="button-toggle-text-size"
             >
               <Accessibility size={15} className="shrink-0" />
-              <span className="text-[9px] font-bold leading-tight sm:text-xs">
+              <span className="whitespace-nowrap text-[10px] font-bold leading-tight md:text-xs">
                 {largeText ? 'Normal' : 'Large Text'}
               </span>
             </button>
@@ -95,24 +115,24 @@ export function MedicalShell({ children }: MedicalShellProps) {
             <button
               type="button"
               onClick={toggleTheme}
-              className="focus-ring flex flex-col items-center justify-center gap-0.5 rounded-xl border border-[#d6e7eb] bg-white/75 px-2 py-1 text-center text-[#5f7a82] transition-colors hover:bg-white dark:border-[#273942] dark:bg-[#192328] dark:text-[#9bb2b9] dark:hover:bg-[#202d33] dark:hover:text-[#e2e8f0] sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3 sm:py-2"
+              className="focus-ring flex min-h-[42px] flex-col items-center justify-center gap-0.5 rounded-xl border border-[#D2E8E4] bg-[#F2F9F8] px-1.5 py-1 text-center text-[#355E5B] transition-colors hover:bg-[#E4F3F1] dark:border-[#1F4248] dark:bg-[#102A2E] dark:text-[#C4E2E5] dark:hover:bg-[#15373C] md:min-h-0 md:flex-row md:gap-1.5 md:rounded-full md:px-3 md:py-2"
               aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
               title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
               data-testid="button-toggle-theme"
             >
               {isDark ? (
-                <Sun size={15} className="shrink-0 text-[#f59e0b]" />
+                <Sun size={15} className="shrink-0 text-amber-400" />
               ) : (
-                <Moon size={15} className="shrink-0 text-[#5f7a82]" />
+                <Moon size={15} className="shrink-0 text-[#355E5B]" />
               )}
-              <span className="text-[9px] font-bold leading-tight sm:text-xs">
+              <span className="whitespace-nowrap text-[10px] font-bold leading-tight md:text-xs">
                 {isDark ? 'Light' : 'Dark'}
               </span>
             </button>
 
             {/* Service status indicator on wider screens */}
             <div
-              className="hidden items-center gap-2 rounded-full border border-[#d6e7eb] bg-white/70 px-3 py-1.5 text-xs font-medium text-[#62808a] dark:border-[#273942] dark:bg-[#192328] dark:text-[#9bb2b9] xl:flex"
+              className="hidden items-center gap-2 rounded-full border border-[#D2E8E4] bg-[#F2F9F8] px-3 py-1.5 text-xs font-semibold text-[#3C6865] dark:border-[#1F4248] dark:bg-[#102A2E] dark:text-[#A6C8CC] xl:flex"
               data-testid="status-service"
             >
               <span
@@ -120,8 +140,8 @@ export function MedicalShell({ children }: MedicalShellProps) {
                   health.isLoading
                     ? 'soft-pulse bg-[#d2a748]'
                     : serviceReady
-                    ? 'bg-[#2d9e7d]'
-                    : 'bg-[#c98c4b]'
+                    ? 'bg-[#10B981]'
+                    : 'bg-[#d97706]'
                 }`}
               />
               {health.isLoading ? 'Checking' : serviceReady ? 'Ready' : 'Check connection'}
@@ -130,63 +150,67 @@ export function MedicalShell({ children }: MedicalShellProps) {
             {/* 3. History Button */}
             <Link
               href="/history"
-              className={`focus-ring flex flex-col items-center justify-center gap-0.5 rounded-xl border px-2 py-1 text-center transition-colors sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:py-2 ${
+              className={`focus-ring flex min-h-[42px] flex-col items-center justify-center gap-0.5 rounded-xl border px-1.5 py-1 text-center transition-all md:min-h-0 md:flex-row md:gap-1.5 md:rounded-full md:px-3.5 md:py-2 ${
                 location === '/history'
-                  ? 'border-[#b3d9df] bg-[#e0f3f7] text-[#176477] dark:border-[#2f6674] dark:bg-[#15343d] dark:text-[#6ec5d8]'
-                  : 'border-[#d6e7eb] bg-white/75 text-[#557680] hover:bg-white dark:border-[#273942] dark:bg-[#192328] dark:text-[#9bb2b9] dark:hover:bg-[#202d33] dark:hover:text-[#e2e8f0]'
+                  ? 'border-amber-500 bg-amber-500 text-white shadow-sm dark:border-amber-400 dark:bg-amber-400 dark:text-slate-950'
+                  : 'border-[#D2E8E4] bg-[#F2F9F8] text-[#355E5B] hover:bg-[#E4F3F1] dark:border-[#1F4248] dark:bg-[#102A2E] dark:text-[#C4E2E5] dark:hover:bg-[#15373C]'
               }`}
               aria-label="History of recent scans"
               title="Recent Scan History"
               data-testid="link-history-header"
             >
               <History size={15} className="shrink-0" />
-              <span className="text-[9px] font-bold leading-tight sm:text-xs">History</span>
+              <span className="whitespace-nowrap text-[10px] font-bold leading-tight md:text-xs">History</span>
             </Link>
 
             {/* 4. Health Chat Button */}
             <Link
               href="/chat"
-              className={`focus-ring flex flex-col items-center justify-center gap-0.5 rounded-xl border px-2 py-1 text-center transition-colors sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:py-2 ${
+              className={`focus-ring flex min-h-[42px] flex-col items-center justify-center gap-0.5 rounded-xl border px-1.5 py-1 text-center transition-all md:min-h-0 md:flex-row md:gap-1.5 md:rounded-full md:px-3.5 md:py-2 ${
                 location === '/chat'
-                  ? 'border-[#b3d9df] bg-[#e0f3f7] text-[#176477] dark:border-[#2f6674] dark:bg-[#15343d] dark:text-[#6ec5d8]'
-                  : 'border-[#d6e7eb] bg-white/75 text-[#557680] hover:bg-white dark:border-[#273942] dark:bg-[#192328] dark:text-[#9bb2b9] dark:hover:bg-[#202d33] dark:hover:text-[#e2e8f0]'
+                  ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm dark:border-indigo-400 dark:bg-indigo-400 dark:text-slate-950'
+                  : 'border-[#D2E8E4] bg-[#F2F9F8] text-[#355E5B] hover:bg-[#E4F3F1] dark:border-[#1F4248] dark:bg-[#102A2E] dark:text-[#C4E2E5] dark:hover:bg-[#15373C]'
               }`}
               aria-label="Health Chat & Symptom Checker"
               title="Health Chat / Symptom Checker"
               data-testid="link-chat-header"
             >
               <MessageCircle size={15} className="shrink-0" />
-              <span className="text-[9px] font-bold leading-tight sm:text-xs">Health Chat</span>
+              <span className="whitespace-nowrap text-[10px] font-bold leading-tight md:text-xs">Health Chat</span>
             </Link>
 
             {/* 5. Compact QR Code Button */}
             <button
               type="button"
               onClick={() => setQrModalOpen(true)}
-              className="focus-ring flex flex-col items-center justify-center gap-0.5 rounded-xl border border-[#d6e7eb] bg-white/75 px-2 py-1 text-center text-[#557680] transition-colors hover:bg-white dark:border-[#273942] dark:bg-[#192328] dark:text-[#9bb2b9] dark:hover:bg-[#202d33] dark:hover:text-[#e2e8f0] sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:py-2"
+              className={`focus-ring flex min-h-[42px] flex-col items-center justify-center gap-0.5 rounded-xl border px-1.5 py-1 text-center transition-all md:min-h-0 md:flex-row md:gap-1.5 md:rounded-full md:px-3.5 md:py-2 ${
+                qrModalOpen
+                  ? 'border-[#0D9488] bg-gradient-to-r from-[#0D9488] to-[#06B6D4] text-white shadow-sm dark:border-[#22D3EE]'
+                  : 'border-[#D2E8E4] bg-[#F2F9F8] text-[#355E5B] hover:bg-[#E4F3F1] dark:border-[#1F4248] dark:bg-[#102A2E] dark:text-[#C4E2E5] dark:hover:bg-[#15373C]'
+              }`}
               aria-label="Show app QR code"
               title="Show App QR Code"
               data-testid="button-open-qr"
             >
               <QrCode size={15} className="shrink-0" />
-              <span className="text-[9px] font-bold leading-tight sm:text-xs">QR</span>
+              <span className="whitespace-nowrap text-[10px] font-bold leading-tight md:text-xs">QR</span>
             </button>
           </div>
         </div>
       </header>
 
-      <div className="mx-auto grid min-h-[calc(100dvh-72px)] max-w-[1320px] lg:grid-cols-[218px_1fr]">
-        <aside className="hidden border-r border-[#d9eaee] px-5 py-8 transition-colors duration-200 dark:border-[#24343d] lg:block">
-          <p className="mb-4 px-3 text-[10px] font-bold uppercase tracking-[.2em] text-[#86a19b] dark:text-[#8ea9a2]">
+      <div className="mx-auto grid min-h-[calc(100dvh-72px)] max-w-[1320px] lg:grid-cols-[224px_1fr]">
+        <aside className="hidden border-r border-[#D2E8E4] bg-white/60 px-5 py-8 transition-colors duration-200 dark:border-[#1F4248] dark:bg-[#0B1E22]/75 lg:block">
+          <p className="mb-4 px-3 text-[10px] font-bold uppercase tracking-[.2em] text-[#5B7D78] dark:text-[#90B8BD]">
             Workspace
           </p>
-          <nav className="space-y-1" aria-label="Main navigation">
+          <nav className="space-y-1.5" aria-label="Main navigation">
             <Link
               href="/"
-              className={`focus-ring flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition-all ${
+              className={`focus-ring flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold transition-all ${
                 location === '/'
-                  ? 'bg-[#e1f3ed] text-[#075e54] shadow-sm dark:bg-[#14362f] dark:text-[#38c8a8]'
-                  : 'text-[#607a74] hover:bg-white hover:text-[#075e54] dark:text-[#9cb3ad] dark:hover:bg-[#1c272d] dark:hover:text-[#38c8a8]'
+                  ? 'bg-gradient-to-r from-[#0D9488] to-[#06B6D4] text-white shadow-[0_6px_16px_rgba(13,148,136,0.22)]'
+                  : 'text-[#3C615D] hover:bg-white hover:text-[#0D9488] dark:text-[#B4D4D8] dark:hover:bg-[#102A2E] dark:hover:text-[#2DD4BF]'
               }`}
               data-testid="link-scan-nav"
             >
@@ -195,10 +219,10 @@ export function MedicalShell({ children }: MedicalShellProps) {
             </Link>
             <Link
               href="/history"
-              className={`focus-ring flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition-all ${
+              className={`focus-ring flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold transition-all ${
                 location === '/history'
-                  ? 'bg-[#e1f3ed] text-[#075e54] shadow-sm dark:bg-[#14362f] dark:text-[#38c8a8]'
-                  : 'text-[#607a74] hover:bg-white hover:text-[#075e54] dark:text-[#9cb3ad] dark:hover:bg-[#1c272d] dark:hover:text-[#38c8a8]'
+                  ? 'bg-amber-500 text-white shadow-[0_6px_16px_rgba(245,158,11,0.25)] dark:bg-amber-400 dark:text-slate-950'
+                  : 'text-[#3C615D] hover:bg-white hover:text-amber-700 dark:text-[#B4D4D8] dark:hover:bg-[#102A2E] dark:hover:text-amber-300'
               }`}
               data-testid="link-history-nav"
             >
@@ -207,10 +231,10 @@ export function MedicalShell({ children }: MedicalShellProps) {
             </Link>
             <Link
               href="/chat"
-              className={`focus-ring flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition-all ${
+              className={`focus-ring flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold transition-all ${
                 location === '/chat'
-                  ? 'bg-[#e1f3ed] text-[#075e54] shadow-sm dark:bg-[#14362f] dark:text-[#38c8a8]'
-                  : 'text-[#607a74] hover:bg-white hover:text-[#075e54] dark:text-[#9cb3ad] dark:hover:bg-[#1c272d] dark:hover:text-[#38c8a8]'
+                  ? 'bg-indigo-600 text-white shadow-[0_6px_16px_rgba(79,70,229,0.25)] dark:bg-indigo-500'
+                  : 'text-[#3C615D] hover:bg-white hover:text-indigo-700 dark:text-[#B4D4D8] dark:hover:bg-[#102A2E] dark:hover:text-indigo-300'
               }`}
               data-testid="link-chat-nav"
             >
@@ -219,24 +243,25 @@ export function MedicalShell({ children }: MedicalShellProps) {
             </Link>
           </nav>
 
-          <div className="mt-12 rounded-2xl border border-[#dcece6] bg-[#e9f6f1] p-4 transition-colors duration-200 dark:border-[#23483f] dark:bg-[#152924]">
-            <ShieldCheck size={19} className="mb-3 text-[#19836e] dark:text-[#38c8a8]" />
-            <p className="font-display text-sm font-bold leading-snug text-[#24564d] dark:text-[#d1f2e8]">
+          {/* Disclaimer / Guidance card — Amber accent stripe */}
+          <div className="mt-10 rounded-2xl border border-[#EDE2C2] border-l-4 border-l-amber-500 border-t-2 border-t-amber-500 bg-white p-4 shadow-xs transition-colors duration-200 dark:border-[#1F4248] dark:border-l-amber-400 dark:border-t-amber-400 dark:bg-[#102A2E]">
+            <ShieldCheck size={19} className="mb-2.5 text-amber-600 dark:text-amber-400" />
+            <p className="font-display text-sm font-bold leading-snug text-[#183F3A] dark:text-[#ECF9F9]">
               Your health comes first.
             </p>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#64847c] dark:text-[#9cb3ad]">
+            <p className="mt-1.5 text-xs leading-relaxed text-[#587670] dark:text-[#A6C8CC]">
               Use this as a guide, not a diagnosis. A doctor or pharmacist can help you decide what to do next.
             </p>
           </div>
 
-          <div className="mt-5 flex items-center gap-2 px-3 text-[11px] text-[#91aaa4] dark:text-[#7f9993]">
+          <div className="mt-5 flex items-center gap-2 px-3 text-[11px] font-medium text-[#5B7D78] dark:text-[#90B8BD]">
             <Activity size={13} />
             Private in-session scans
           </div>
           <EmergencyCard />
         </aside>
 
-        <main className="min-w-0 px-5 pb-20 pt-7 sm:px-8 lg:px-12 lg:py-10">
+        <main className="min-w-0 px-4 pb-24 pt-6 sm:px-8 lg:px-12 lg:py-10">
           {children}
           <div className="mt-8 lg:hidden">
             <EmergencyCard />
@@ -246,7 +271,7 @@ export function MedicalShell({ children }: MedicalShellProps) {
       <InstallPromptButton />
       {qrModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           aria-labelledby="qr-modal-title"
@@ -254,19 +279,19 @@ export function MedicalShell({ children }: MedicalShellProps) {
           onClick={() => setQrModalOpen(false)}
         >
           <div
-            className="w-full max-w-sm rounded-3xl border border-[#d6e7eb] bg-white p-6 text-[#183f3a] shadow-2xl dark:border-[#273942] dark:bg-[#192328] dark:text-[#e5edf0]"
+            className="w-full max-w-sm overflow-hidden rounded-3xl border border-[#D2E8E4] border-t-4 border-t-[#0D9488] bg-white p-6 text-[#113A36] shadow-2xl dark:border-[#1F4248] dark:border-t-[#2DD4BF] dark:bg-[#102A2E] dark:text-[#ECF9F9]"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e1f3ed] text-[#075e54] dark:bg-[#14362f] dark:text-[#38c8a8]">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0D9488] to-[#06B6D4] text-white shadow-sm">
                   <QrCode size={20} aria-hidden="true" />
                 </span>
                 <div>
                   <h2 id="qr-modal-title" className="font-display text-base font-extrabold">
                     Open on Mobile
                   </h2>
-                  <p className="text-xs text-[#607a74] dark:text-[#9bb2b9]">
+                  <p className="text-xs text-[#5B7D78] dark:text-[#A6C8CC]">
                     Scan this QR code to open the app
                   </p>
                 </div>
@@ -276,14 +301,17 @@ export function MedicalShell({ children }: MedicalShellProps) {
                 onClick={() => setQrModalOpen(false)}
                 aria-label="Close QR code modal"
                 data-testid="button-close-qr"
-                className="focus-ring rounded-xl p-1.5 text-[#607a74] transition-colors hover:bg-[#eef9fb] dark:text-[#9bb2b9] dark:hover:bg-[#202d33]"
+                className="focus-ring rounded-xl p-1.5 text-[#5B7D78] transition-colors hover:bg-[#F2F9F8] dark:text-[#A6C8CC] dark:hover:bg-[#15373C]"
               >
                 <X size={18} />
               </button>
             </div>
 
             <div className="mt-5 flex flex-col items-center">
-              <div className="flex items-center justify-center rounded-2xl border border-[#cfe3dc] bg-white p-4 shadow-sm dark:border-[#2a3b42]">
+              <div
+                className="qr-white-frame flex items-center justify-center rounded-2xl border border-[#D2E8E4] p-4 shadow-sm"
+                style={{ backgroundColor: '#ffffff' }}
+              >
                 <QRCodeSVG
                   value={qrUrl}
                   size={216}
@@ -293,8 +321,11 @@ export function MedicalShell({ children }: MedicalShellProps) {
                   title="App QR code"
                 />
               </div>
-              <p className="mt-3 max-w-full break-all rounded-lg bg-[#f3fafb] px-3 py-1.5 text-center text-xs font-medium text-[#47756b] select-all dark:bg-[#121a1f] dark:text-[#9bb2b9]">
-                {qrUrl}
+              <p
+                data-testid="text-qr-footer-url"
+                className="mt-3 max-w-full break-all rounded-xl border border-[#D2E8E4] bg-[#F2F9F8] px-3 py-1.5 text-center text-xs font-semibold text-[#0F766E] select-all dark:border-[#1F4248] dark:bg-[#09191C] dark:text-[#5EEAD4]"
+              >
+                {QR_FOOTER_URL}
               </p>
             </div>
           </div>
@@ -307,29 +338,29 @@ export function MedicalShell({ children }: MedicalShellProps) {
 function EmergencyCard() {
   return (
     <section
-      className="mt-8 rounded-2xl border border-[#efd5c9] bg-[#fff7f2] p-4 transition-colors duration-200 dark:border-[#522924] dark:bg-[#251614]"
+      className="mt-8 rounded-2xl border border-[#F5C6C4] border-l-4 border-l-[#EF4444] border-t-2 border-t-[#EF4444] bg-white p-4 shadow-xs transition-colors duration-200 dark:border-[#5C2B2C] dark:border-l-[#FF6B6B] dark:border-t-[#FF6B6B] dark:bg-[#102A2E]"
       data-testid="card-emergency-helpline"
     >
       <div className="flex items-start gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#fce3d9] text-[#b65f54] dark:bg-[#401f1a] dark:text-[#f87171]">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FEE2E2] text-[#DC2626] dark:bg-[#3D1F21] dark:text-[#FF8585]">
           <ShieldAlert size={18} />
         </span>
         <div className="min-w-0">
-          <p className="text-[10px] font-extrabold uppercase tracking-[.16em] text-[#a76053] dark:text-[#f87171]">
+          <p className="text-[10px] font-extrabold uppercase tracking-[.16em] text-[#DC2626] dark:text-[#FF8585]">
             Emergency help
           </p>
-          <p className="mt-1 font-display text-sm font-extrabold text-[#70463f] dark:text-[#fca5a5]">
+          <p className="mt-1 font-display text-sm font-extrabold text-[#7F1D1D] dark:text-[#FECACA]">
             Poison Control: 1800 116 117
           </p>
-          <p className="mt-1 text-xs leading-relaxed text-[#8b6d65] dark:text-[#d4a59f]">
+          <p className="mt-1 text-xs leading-relaxed text-[#7C4444] dark:text-[#E5B8B8]">
             In case of overdose or severe reaction, call now or go to the nearest hospital.
           </p>
-          <p className="mt-2 text-xs leading-relaxed text-[#8b6d65] dark:text-[#d4a59f]">
+          <p className="mt-2 text-xs leading-relaxed text-[#7C4444] dark:text-[#E5B8B8]">
             ओवरडोज़ या गंभीर प्रतिक्रिया में तुरंत कॉल करें या नज़दीकी अस्पताल जाएं।
           </p>
           <a
             href="tel:1800116117"
-            className="focus-ring mt-3 inline-flex items-center gap-1.5 rounded-lg border border-[#e5c2b6] bg-white px-2.5 py-1.5 text-xs font-bold text-[#a85549] transition-colors hover:bg-[#fff0e8] dark:border-[#63322c] dark:bg-[#331c19] dark:text-[#fca5a5] dark:hover:bg-[#3d201c]"
+            className="focus-ring mt-3 inline-flex items-center gap-1.5 rounded-lg border border-[#F5C6C4] bg-[#FEF2F2] px-2.5 py-1.5 text-xs font-bold text-[#DC2626] transition-colors hover:bg-[#FEE2E2] dark:border-[#6B3133] dark:bg-[#331B1C] dark:text-[#FFB4B4] dark:hover:bg-[#422224]"
             data-testid="link-emergency-call"
           >
             <PhoneCall size={13} /> Call 1800 116 117

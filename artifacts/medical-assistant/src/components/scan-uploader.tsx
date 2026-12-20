@@ -123,16 +123,16 @@ export function ScanUploader({ image, onSelect, onClear, onAnalyze, isAnalyzing 
   };
 
   return (
-    <section className="surface-shadow relative overflow-hidden rounded-[24px] border border-[#dcebe6] bg-white" data-testid="card-scan-uploader">
-      <div className="absolute right-0 top-0 h-44 w-44 translate-x-1/3 -translate-y-1/3 rounded-full bg-[#dff4ed] opacity-70" />
+    <section className="surface-shadow relative overflow-hidden rounded-[24px] border border-[#D2E8E4] border-t-4 border-t-[#0D9488] border-l-4 border-l-[#0D9488] bg-white dark:border-[#1F4248] dark:border-t-[#2DD4BF] dark:border-l-[#2DD4BF] dark:bg-[#102A2E]" data-testid="card-scan-uploader">
+      <div className="absolute right-0 top-0 h-44 w-44 translate-x-1/3 -translate-y-1/3 rounded-full bg-gradient-to-br from-[#CCFBF1] to-[#CFFAFE] opacity-60 dark:from-[#0D9488]/20 dark:to-[#06B6D4]/20" />
       <div className="relative p-5 sm:p-7">
         <div className="mb-6 flex items-start justify-between gap-4">
           <div>
-            <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-[#e6f5ef] text-[#0b7665]">
+            <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#CCFBF1] to-[#CFFAFE] text-[#0F766E] dark:from-[#134E4A] dark:to-[#164E63] dark:text-[#5EEAD4]">
               <ScanLine size={18} />
             </div>
-            <h2 className="font-display text-[22px] font-extrabold tracking-[-.04em] text-[#1c403b]">What would you like to understand?</h2>
-            <p className="mt-1.5 max-w-lg text-sm leading-relaxed text-[#728b85]">Upload a clear photo of a medicine strip, box, or lab report. We’ll turn the important details into plain language.</p>
+            <h2 className="font-display text-[22px] font-extrabold tracking-[-.04em] text-[#113A36] dark:text-[#ECF9F9]">What would you like to understand?</h2>
+            <p className="mt-1.5 max-w-lg text-sm leading-relaxed text-[#587670] dark:text-[#A6C8CC]">Upload a clear photo of a medicine strip, box, or lab report. We’ll turn the important details into plain language.</p>
           </div>
           {image && (
             <button type="button" onClick={onClear} className="focus-ring rounded-full p-2 text-[#88a19b] transition-colors hover:bg-[#edf7f3] hover:text-[#35665d]" aria-label="Clear selected image" data-testid="button-clear-scan">
@@ -150,33 +150,33 @@ export function ScanUploader({ image, onSelect, onClear, onAnalyze, isAnalyzing 
                 <span className="truncate">{image.fileName}</span>
               </span>
             </div>
-            <div className="flex flex-col gap-3 border-t border-[#dfebe7] bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
-              <button type="button" onClick={() => inputRef.current?.click()} className="focus-ring flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-[#55756d] transition-colors hover:bg-[#edf7f3] hover:text-[#075e54]" data-testid="button-change-image">
+            <div className="flex flex-col gap-3 border-t border-[#dfebe7] bg-white p-4 dark:border-[#1F4248] dark:bg-[#102A2E] sm:flex-row sm:items-center sm:justify-between">
+              <button type="button" onClick={() => inputRef.current?.click()} className="focus-ring flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-[#3C6865] transition-colors hover:bg-[#F2F9F8] hover:text-[#0D9488] dark:text-[#A6C8CC] dark:hover:bg-[#0C2125] dark:hover:text-[#2DD4BF]" data-testid="button-change-image">
                 <RotateCcw size={16} /> Choose another
               </button>
-              <button type="button" onClick={onAnalyze} disabled={isAnalyzing} className="focus-ring flex items-center justify-center gap-2 rounded-xl bg-[#075e54] px-5 py-2.5 text-sm font-bold text-white shadow-[0_8px_18px_rgba(7,94,84,.18)] transition-all hover:-translate-y-0.5 hover:bg-[#064d45] disabled:cursor-wait disabled:opacity-70" data-testid="button-analyze-scan">
+              <button type="button" onClick={onAnalyze} disabled={isAnalyzing} className="focus-ring flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0D9488] to-[#06B6D4] px-5 py-2.5 text-sm font-bold text-white shadow-[0_10px_24px_rgba(6,182,212,0.28)] transition-all hover:-translate-y-0.5 hover:from-[#0F766E] hover:to-[#0891B2] active:translate-y-0 active:brightness-95 disabled:cursor-wait disabled:opacity-70" data-testid="button-analyze-scan">
                 {isAnalyzing ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true" /> : <ScanLine size={17} />}
                 {isAnalyzing ? 'Reading image…' : 'Analyze this image'}
               </button>
             </div>
           </div>
         ) : (
-          <div className="dotted-grid rounded-2xl border border-dashed border-[#a9d1c5] bg-[#f6fcfa] p-5 sm:p-8">
+          <div className="dotted-grid rounded-2xl border border-dashed border-[#8CD5CC] bg-[#F8FEFD] p-5 dark:border-[#1F5158] dark:bg-[#0C2125] sm:p-8">
             <div className="mx-auto flex max-w-md flex-col items-center text-center">
-              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-[20px] bg-white text-[#16836d] shadow-[0_8px_24px_rgba(31,109,91,.1)]">
+              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-[20px] bg-white text-[#0D9488] shadow-[0_8px_24px_rgba(13,148,136,0.14)] dark:bg-[#102A2E] dark:text-[#2DD4BF]">
                 <ImagePlus size={27} strokeWidth={1.7} />
               </div>
-              <p className="font-display text-base font-bold text-[#2d534b]">Start with a photo</p>
-              <p className="mt-1 text-xs leading-relaxed text-[#78958d]">For best results, use natural light and keep all text in frame.</p>
+              <p className="font-display text-base font-bold text-[#113A36] dark:text-[#ECF9F9]">Start with a photo</p>
+              <p className="mt-1 text-xs leading-relaxed text-[#587670] dark:text-[#A6C8CC]">For best results, use natural light and keep all text in frame.</p>
               <div className="mt-6 flex w-full flex-col gap-2.5 sm:flex-row sm:justify-center">
-                <button type="button" onClick={() => inputRef.current?.click()} className="focus-ring flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#075e54] px-5 py-3 text-sm font-bold text-white shadow-[0_8px_18px_rgba(7,94,84,.16)] transition-all hover:-translate-y-0.5 hover:bg-[#064d45]" data-testid="button-upload-image">
+                <button type="button" onClick={() => inputRef.current?.click()} className="focus-ring flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0D9488] to-[#06B6D4] px-5 py-3 text-sm font-bold text-white shadow-[0_10px_24px_rgba(6,182,212,0.28)] transition-all hover:-translate-y-0.5 hover:from-[#0F766E] hover:to-[#0891B2] active:translate-y-0 active:brightness-95" data-testid="button-upload-image">
                   <Upload size={17} /> Upload image
                 </button>
-                <button type="button" onClick={() => cameraRef.current?.click()} className="focus-ring flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#c9e2da] bg-white px-5 py-3 text-sm font-bold text-[#27685b] transition-colors hover:border-[#8ac4b3] hover:bg-[#eef9f5]" data-testid="button-open-camera">
+                <button type="button" onClick={() => cameraRef.current?.click()} className="focus-ring flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0891B2] to-[#14B8A6] px-5 py-3 text-sm font-bold text-white shadow-[0_10px_24px_rgba(13,148,136,0.24)] transition-all hover:-translate-y-0.5 hover:from-[#0E7490] hover:to-[#0D9488] active:translate-y-0 active:brightness-95" data-testid="button-open-camera">
                   <Camera size={17} /> Use camera
                 </button>
               </div>
-              <p className="mt-4 text-[11px] text-[#9ab2ac]">JPG, PNG, WEBP · Your image stays private in this session</p>
+              <p className="mt-4 text-[11px] text-[#6B8A84] dark:text-[#90B8BD]">JPG, PNG, WEBP · Your image stays private in this session</p>
             </div>
           </div>
         )}

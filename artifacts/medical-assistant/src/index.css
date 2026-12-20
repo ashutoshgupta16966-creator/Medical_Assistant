@@ -35,61 +35,61 @@
 }
 
 :root {
-  --background: 190 45% 96%;
-  --foreground: 198 31% 17%;
-  --border: 166 20% 87%;
-  --input: 166 20% 87%;
-  --ring: 166 51% 41%;
-  --card: 0 0% 100%;
-  --card-foreground: 198 31% 17%;
-  --card-border: 166 20% 88%;
+  --background: 170 41% 96%; /* #F2F9F8 */
+  --foreground: 192 42% 14%;
+  --border: 172 28% 86%;
+  --input: 172 28% 86%;
+  --ring: 174 84% 31%;
+  --card: 0 0% 100%; /* #FFFFFF */
+  --card-foreground: 192 42% 14%;
+  --card-border: 172 28% 86%;
   --popover: 0 0% 100%;
-  --popover-foreground: 198 31% 17%;
-  --primary: 166 51% 35%;
+  --popover-foreground: 192 42% 14%;
+  --primary: 174 84% 31%; /* #0D9488 */
   --primary-foreground: 0 0% 100%;
-  --secondary: 165 35% 92%;
-  --secondary-foreground: 166 51% 25%;
-  --muted: 165 24% 93%;
-  --muted-foreground: 198 14% 47%;
-  --accent: 38 74% 87%;
-  --accent-foreground: 31 55% 28%;
-  --destructive: 4 68% 46%;
+  --secondary: 173 45% 93%;
+  --secondary-foreground: 174 84% 22%;
+  --muted: 173 25% 94%;
+  --muted-foreground: 192 18% 42%;
+  --accent: 38 92% 91%;
+  --accent-foreground: 32 75% 28%;
+  --destructive: 2 76% 52%;
   --destructive-foreground: 0 0% 100%;
   --app-font-sans: 'DM Sans', sans-serif;
   --app-font-serif: Georgia, serif;
   --app-font-mono: 'DM Sans', monospace;
   --radius: 0.8rem;
-  --elevate-1: rgba(21, 93, 80, 0.045);
-  --elevate-2: rgba(21, 93, 80, 0.085);
+  --elevate-1: rgba(13, 148, 136, 0.06);
+  --elevate-2: rgba(6, 182, 212, 0.12);
 }
 
 .dark {
-  --background: 200 20% 9%; /* #12181B deep dark slate/charcoal navy-gray */
-  --foreground: 200 15% 90%; /* off-white/light gray */
-  --border: 200 15% 22%; /* subtle borders */
-  --input: 200 15% 22%;
-  --ring: 168 70% 40%;
-  --card: 200 18% 13%; /* #1a2429 slightly lighter dark gray */
-  --card-foreground: 200 15% 90%;
-  --card-border: 200 15% 22%;
-  --popover: 200 18% 13%;
-  --popover-foreground: 200 15% 90%;
-  --primary: 168 70% 36%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 200 16% 18%;
-  --secondary-foreground: 168 60% 85%;
-  --muted: 200 16% 16%;
-  --muted-foreground: 200 10% 65%;
-  --accent: 38 48% 24%;
-  --accent-foreground: 38 74% 87%;
-  --destructive: 4 62% 54%;
+  --background: 190 51% 7%; /* #09191C rich deep ocean canvas */
+  --foreground: 185 38% 94%; /* crisp readable off-white */
+  --border: 188 38% 21%; /* #1F4248 */
+  --input: 188 38% 21%;
+  --ring: 187 86% 43%;
+  --card: 188 48% 12%; /* #102A2E elevated card fill */
+  --card-foreground: 185 38% 94%;
+  --card-border: 188 38% 21%;
+  --popover: 188 48% 12%;
+  --popover-foreground: 185 38% 94%;
+  --primary: 187 86% 43%; /* #06B6D4 */
+  --primary-foreground: 190 60% 8%;
+  --secondary: 188 42% 17%;
+  --secondary-foreground: 174 75% 78%;
+  --muted: 188 40% 16%;
+  --muted-foreground: 186 22% 72%;
+  --accent: 38 55% 20%;
+  --accent-foreground: 38 92% 85%;
+  --destructive: 4 74% 58%;
   --destructive-foreground: 0 0% 100%;
   --app-font-sans: 'DM Sans', sans-serif;
   --app-font-serif: Georgia, serif;
   --app-font-mono: 'DM Sans', monospace;
   --radius: 0.8rem;
-  --elevate-1: rgba(0, 0, 0, 0.25);
-  --elevate-2: rgba(0, 0, 0, 0.45);
+  --elevate-1: rgba(0, 0, 0, 0.3);
+  --elevate-2: rgba(0, 0, 0, 0.5);
   color-scheme: dark;
 }
 
@@ -154,21 +154,21 @@
 
 /* Overall App Background and Card Surface */
 .dark body {
-  background-color: #12181B !important;
-  color: #e2e8f0 !important;
+  background-color: #09191C !important;
+  color: #EAF6F6 !important;
 }
 
 .dark .surface-shadow {
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.25) !important;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.48), 0 2px 10px rgba(0, 0, 0, 0.3) !important;
 }
 
-/* Base Cards & Sections */
-.dark .bg-white,
+/* Base Cards & Sections (keep .qr-white-frame strictly #FFFFFF for scannability) */
+.dark .bg-white:not(.qr-white-frame),
 .dark .bg-white\/75,
 .dark .bg-white\/70,
 .dark .bg-white\/95 {
-  background-color: #1a2429 !important;
-  border-color: #273740 !important;
+  background-color: #102A2E !important;
+  border-color: #1F4248 !important;
 }
 
 .dark .border-\[\#dcebe6\],
@@ -185,7 +185,7 @@
 .dark .border-\[\#c9e2da\],
 .dark .border-\[\#a9d1c5\],
 .dark .border-\[\#edf2ef\] {
-  border-color: #273740 !important;
+  border-color: #1F4248 !important;
 }
 
 /* Card inner header rows & containers */
@@ -196,10 +196,10 @@
 .dark .bg-\[\#f5f8f9\],
 .dark .bg-\[\#f1f6f4\],
 .dark .bg-\[\#edf7f3\] {
-  background-color: #151e23 !important;
+  background-color: #0D2226 !important;
 }
 
-/* Headings in dark mode (off-white for readability, not pure white) */
+/* Headings in dark mode (crisp readable off-white) */
 .dark .text-\[\#183f3a\],
 .dark .text-\[\#1c403b\],
 .dark .text-\[\#173d37\],
@@ -209,7 +209,7 @@
 .dark .text-\[\#24564d\],
 .dark .text-\[\#163630\],
 .dark .text-\[\#2c5967\] {
-  color: #e5edf0 !important;
+  color: #ECF9F9 !important;
 }
 
 /* Muted / Secondary Body Text in dark mode */
@@ -234,7 +234,7 @@
 .dark .text-\[\#367586\],
 .dark .text-\[\#6e8a96\],
 .dark .text-\[\#526a74\] {
-  color: #9cb2b9 !important;
+  color: #A6C8CC !important;
 }
 
 /* Teal/Green Brand Accent buttons and highlights */
@@ -371,9 +371,9 @@
 
 /* Dotted Grid Uploader */
 .dark .dotted-grid {
-  background-image: radial-gradient(hsl(168 70% 40% / 0.15) 1px, transparent 1px) !important;
-  background-color: #141d22 !important;
-  border-color: #273a44 !important;
+  background-image: radial-gradient(hsl(180 75% 48% / 0.16) 1px, transparent 1px) !important;
+  background-color: #0C2125 !important;
+  border-color: #1F5158 !important;
 }
 
 /* Onboarding & Alert Banners */
@@ -396,22 +396,24 @@
   color: #6ec5d8 !important;
 }
 
-/* Emergency Helpline Card */
+/* Emergency Helpline Card (Coral-red strictly for Emergency) */
 .dark [data-testid="card-emergency-helpline"] {
-  background-color: #251614 !important;
-  border-color: #522924 !important;
+  background-color: #102A2E !important;
+  border-color: #5C2B2C !important;
+  border-left-color: #FF6B6B !important;
+  border-top-color: #FF6B6B !important;
 }
 .dark [data-testid="card-emergency-helpline"] .bg-\[\#fce3d9\] {
-  background-color: #401f1a !important;
-  color: #f87171 !important;
+  background-color: #3D1F21 !important;
+  color: #FF8585 !important;
 }
 .dark [data-testid="card-emergency-helpline"] a {
-  background-color: #331c19 !important;
-  border-color: #63322c !important;
-  color: #fca5a5 !important;
+  background-color: #331B1C !important;
+  border-color: #6B3133 !important;
+  color: #FFB4B4 !important;
 }
 .dark [data-testid="card-emergency-helpline"] a:hover {
-  background-color: #3d201c !important;
+  background-color: #422224 !important;
 }
 
 /* Read Aloud controls */

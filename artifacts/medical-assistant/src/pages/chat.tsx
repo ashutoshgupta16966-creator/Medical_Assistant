@@ -124,7 +124,7 @@ function MessageBubble({
       {!isUser && (
         <div className="mt-1 flex flex-col items-center gap-1.5 shrink-0">
           <div
-            className="flex size-9 items-center justify-center rounded-2xl bg-[hsl(var(--secondary))] text-[hsl(var(--primary))]"
+            className="flex size-9 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300"
             aria-hidden="true"
           >
             <Stethoscope className="size-[18px]" strokeWidth={1.8} />
@@ -152,10 +152,10 @@ function MessageBubble({
       )}
       <div className={`max-w-[min(680px,86%)] ${isUser ? 'items-end' : 'items-start'} flex flex-col`}>
         <div
-          className={`rounded-[1.35rem] px-4 py-3.5 text-[0.94rem] leading-7 shadow-[0_6px_20px_rgba(24,80,70,0.045)] ${
+          className={`rounded-[1.35rem] px-4 py-3.5 text-[0.94rem] leading-7 shadow-[0_6px_20px_rgba(13,148,136,0.06)] ${
             isUser
-              ? 'rounded-br-md bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]'
-              : 'rounded-bl-md border border-[hsl(var(--card-border))] bg-[hsl(var(--card))] text-[hsl(var(--foreground))]'
+              ? 'rounded-br-md bg-gradient-to-br from-[#0D9488] to-[#0891B2] text-white'
+              : 'rounded-bl-md border border-[#DCE6F5] border-l-4 border-l-indigo-500 bg-white text-[#113A36] dark:border-[#1F4248] dark:border-l-indigo-400 dark:bg-[#0C2125] dark:text-[#ECF9F9]'
           }`}
           data-testid={`text-message-${message.id}`}
         >
@@ -296,23 +296,23 @@ export function Chat({ messages, onAddMessage, language, onLanguageChange, onCle
   };
 
   return (
-    <main className="min-h-[calc(100dvh-2rem)] bg-[hsl(var(--background))] px-3 py-4 sm:px-6 sm:py-6 lg:px-8" data-testid="page-chat">
-      <div className="mx-auto flex min-h-[calc(100dvh-3rem)] max-w-6xl flex-col overflow-hidden rounded-[1.75rem] border border-[hsl(var(--border))] bg-[hsl(var(--card))] shadow-[0_22px_70px_rgba(25,86,76,0.08)]">
-        <header className="relative overflow-hidden border-b border-[hsl(var(--border))] px-5 py-5 sm:px-8 sm:py-6">
-          <div className="absolute -right-20 -top-28 size-64 rounded-full bg-[hsl(var(--secondary))] opacity-70" aria-hidden="true" />
-          <div className="absolute right-16 top-5 size-16 rounded-full border border-[hsl(var(--primary)/0.12)]" aria-hidden="true" />
+    <main className="min-h-[calc(100dvh-2rem)] bg-[#F2F9F8] px-2 py-2 dark:bg-[#09191C] sm:px-4 sm:py-4 lg:px-6" data-testid="page-chat">
+      <div className="surface-shadow mx-auto flex min-h-[calc(100dvh-3rem)] max-w-6xl flex-col overflow-hidden rounded-[1.75rem] border border-[#D3E1F5] border-t-4 border-t-indigo-600 border-l-4 border-l-indigo-600 bg-white dark:border-[#1F4248] dark:border-t-indigo-400 dark:border-l-indigo-400 dark:bg-[#102A2E]">
+        <header className="relative overflow-hidden border-b border-[#E0E9F5] bg-white px-5 py-5 dark:border-[#1F4248] dark:bg-[#102A2E] sm:px-8 sm:py-6">
+          <div className="absolute -right-20 -top-28 size-64 rounded-full bg-indigo-50 opacity-80 dark:bg-indigo-950/35" aria-hidden="true" />
+          <div className="absolute right-16 top-5 size-16 rounded-full border border-indigo-200/70 dark:border-indigo-700/30" aria-hidden="true" />
           <div className="relative flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div className="max-w-2xl">
-              <div className="mb-3 flex items-center gap-2 text-[0.7rem] font-bold uppercase tracking-[0.18em] text-[hsl(var(--primary))]">
-                <span className="flex size-7 items-center justify-center rounded-xl bg-[hsl(var(--secondary))]" aria-hidden="true">
+              <div className="mb-3 flex items-center gap-2 text-[0.7rem] font-bold uppercase tracking-[0.18em] text-indigo-600 dark:text-indigo-300">
+                <span className="flex size-7 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/70 dark:text-indigo-300" aria-hidden="true">
                   <HeartPulse className="size-4" strokeWidth={2.2} />
                 </span>
                 <span>{strings.eyebrow}</span>
               </div>
-              <h1 className="font-display max-w-xl text-[clamp(1.7rem,3.4vw,2.7rem)] font-extrabold leading-[1.1] tracking-[-0.04em] text-[hsl(var(--foreground))]">
+              <h1 className="font-display max-w-xl text-[clamp(1.7rem,3.4vw,2.7rem)] font-extrabold leading-[1.1] tracking-[-0.04em] text-[#113A36] dark:text-[#ECF9F9]">
                 {strings.title}
               </h1>
-              <p className="mt-3 max-w-xl text-sm leading-6 text-[hsl(var(--muted-foreground))] sm:text-[0.95rem]">
+              <p className="mt-3 max-w-xl text-sm leading-6 text-[#587670] dark:text-[#A6C8CC] sm:text-[0.95rem]">
                 {strings.intro}
               </p>
             </div>
@@ -321,23 +321,23 @@ export function Chat({ messages, onAddMessage, language, onLanguageChange, onCle
                <button
                  type="button"
                  onClick={clearChat}
-                 className="focus-ring inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-bold text-[hsl(var(--muted-foreground))] transition-colors hover:bg-[hsl(var(--secondary))] hover:text-[hsl(var(--secondary-foreground))]"
+                 className="focus-ring inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-bold text-[#587670] transition-colors hover:bg-indigo-50 hover:text-indigo-700 dark:text-[#A6C8CC] dark:hover:bg-[#15373C] dark:hover:text-white"
                  aria-label="Clear chat"
                  data-testid="button-clear-chat"
                >
                  <X className="size-3.5" aria-hidden="true" />
                  Clear chat
                </button>
-              <span className="mb-2 block text-[0.68rem] font-bold uppercase tracking-[0.16em] text-[hsl(var(--muted-foreground))]">
+              <span className="mb-2 block text-[0.68rem] font-bold uppercase tracking-[0.16em] text-[#587670] dark:text-[#A6C8CC]">
                 {strings.languageLabel}
               </span>
-              <div className="inline-flex rounded-xl border border-[hsl(var(--border))] bg-[hsl(var(--background))] p-1" role="group">
+              <div className="inline-flex rounded-xl border border-[#CBE2E6] bg-[#F2F9F8] p-1 dark:border-[#1F4248] dark:bg-[#09191C]" role="group">
                 <button
                   type="button"
-                  className={`focus-ring rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
+                  className={`focus-ring rounded-lg px-3.5 py-2 text-xs font-extrabold transition-all ${
                     language === 'en'
-                      ? 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]'
-                      : 'text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--secondary))] hover:text-[hsl(var(--secondary-foreground))]'
+                      ? 'bg-gradient-to-r from-[#0D9488] to-[#06B6D4] text-white shadow-sm'
+                      : 'text-[#476870] hover:text-[#0D9488] dark:text-[#9EC2C7] dark:hover:text-white'
                   }`}
                   aria-pressed={language === 'en'}
                   aria-label="Use English"
@@ -348,10 +348,10 @@ export function Chat({ messages, onAddMessage, language, onLanguageChange, onCle
                 </button>
                 <button
                   type="button"
-                  className={`focus-ring rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
+                  className={`focus-ring rounded-lg px-3.5 py-2 text-xs font-extrabold transition-all ${
                     language === 'hi'
-                      ? 'bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]'
-                      : 'text-[hsl(var(--muted-foreground))] hover:bg-[hsl(var(--secondary))] hover:text-[hsl(var(--secondary-foreground))]'
+                      ? 'bg-gradient-to-r from-[#0D9488] to-[#06B6D4] text-white shadow-sm'
+                      : 'text-[#476870] hover:text-[#0D9488] dark:text-[#9EC2C7] dark:hover:text-white'
                   }`}
                   aria-pressed={language === 'hi'}
                   aria-label="हिन्दी में उत्तर पाएं"
@@ -484,7 +484,7 @@ export function Chat({ messages, onAddMessage, language, onLanguageChange, onCle
                 <button
                   type="submit"
                   disabled={isSending || draft.trim().length < 2}
-                  className="focus-ring absolute bottom-2.5 right-2.5 inline-flex items-center gap-2 rounded-xl bg-[hsl(var(--primary))] px-3.5 py-2.5 text-xs font-bold text-[hsl(var(--primary-foreground))] transition-[transform,opacity,background-color] hover:bg-[hsl(var(--primary)/0.9)] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45"
+                  className="focus-ring absolute bottom-2.5 right-2.5 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#0D9488] to-[#06B6D4] px-4 py-2.5 text-xs font-bold text-white shadow-[0_8px_20px_rgba(6,182,212,0.28)] transition-all hover:from-[#0F766E] hover:to-[#0891B2] hover:brightness-105 active:translate-y-px active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
                   aria-label={isSending ? strings.sending : strings.send}
                   data-testid="button-send-chat"
                 >
@@ -499,15 +499,15 @@ export function Chat({ messages, onAddMessage, language, onLanguageChange, onCle
               )}
             </form>
 
-            <div className="mx-auto mt-4 flex max-w-3xl flex-col gap-2 text-[0.7rem] leading-5 text-[hsl(var(--muted-foreground))] sm:flex-row sm:items-start sm:justify-between sm:gap-5">
-              <div className="flex items-start gap-2">
-                <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-[hsl(var(--primary))]" aria-hidden="true" />
+            <div className="mx-auto mt-4 flex max-w-3xl flex-col gap-2.5 text-[0.7rem] leading-5 text-[#587670] dark:text-[#A6C8CC] sm:flex-row sm:items-center sm:justify-between sm:gap-5">
+              <div className="flex items-start gap-2 rounded-xl border border-amber-200/80 border-l-4 border-l-amber-500 bg-amber-50/75 px-3 py-2 dark:border-[#1F4248] dark:border-l-amber-400 dark:bg-[#1A261E]">
+                <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
                 <p>
-                  <span className="font-bold text-[hsl(var(--secondary-foreground))]">{strings.safetyTitle}:</span>{' '}
+                  <span className="font-bold text-[#6E5623] dark:text-[#FEF3C7]">{strings.safetyTitle}:</span>{' '}
                   {strings.safetyBody}
                 </p>
               </div>
-              <p className="shrink-0 sm:max-w-[18rem] sm:text-right">{strings.urgent}</p>
+              <p className="shrink-0 font-semibold text-[#DC2626] dark:text-[#FF8585] sm:max-w-[18rem] sm:text-right">{strings.urgent}</p>
             </div>
           </div>
         </section>

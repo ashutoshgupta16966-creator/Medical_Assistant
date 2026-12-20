@@ -231,28 +231,28 @@ function ResultCard({
   const DisplayIcon = isSpeaking ? Volume2 : VolumeX;
 
   return (
-    <section className="rise-in surface-shadow overflow-hidden rounded-[24px] border border-[#dcebe6] bg-white dark:border-[#273740] dark:bg-[#1a2429]" data-testid="card-analysis-result" data-print-result>
-      <div className="border-b border-[#e5efeb] bg-[#f8fcfa] p-5 dark:border-[#273740] dark:bg-[#151e23] sm:p-7">
+    <section className="rise-in surface-shadow overflow-hidden rounded-[24px] border border-[#D2E8E4] border-t-4 border-t-[#0D9488] border-l-4 border-l-[#0D9488] bg-white dark:border-[#1F4248] dark:border-t-[#2DD4BF] dark:border-l-[#2DD4BF] dark:bg-[#102A2E]" data-testid="card-analysis-result" data-print-result>
+      <div className="border-b border-[#e5efeb] bg-[#f8fcfa] p-5 dark:border-[#1F4248] dark:bg-[#0C2125] sm:p-7">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 gap-4">
-            <div className="h-[76px] w-[76px] shrink-0 overflow-hidden rounded-2xl border border-[#dcebe5] bg-[#edf6f2] p-1.5 dark:border-[#273740] dark:bg-[#142127]">
+            <div className="h-[76px] w-[76px] shrink-0 overflow-hidden rounded-2xl border border-[#dcebe5] bg-[#edf6f2] p-1.5 dark:border-[#1F4248] dark:bg-[#09191C]">
               <img src={image.dataUrl} alt="Analyzed scan" className="h-full w-full rounded-xl object-cover" data-testid="img-analyzed-scan" />
             </div>
             <div className="min-w-0">
               <div className="mb-2 flex flex-wrap items-center gap-2">
-                 <span className="rounded-full bg-[#dff3eb] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[.12em] text-[#197a66] dark:bg-[#14322a] dark:text-[#5eead4]">{content.category}</span>
-                {confidence > 0 && <span className="text-[11px] font-medium text-[#8aa29c] dark:text-[#9cb2b9]">{confidence}% {content.confidence}</span>}
+                 <span className="rounded-full bg-[#dff3eb] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[.12em] text-[#0F766E] dark:bg-[#134E4A] dark:text-[#5EEAD4]">{content.category}</span>
+                {confidence > 0 && <span className="text-[11px] font-medium text-[#5B7D78] dark:text-[#A6C8CC]">{confidence}% {content.confidence}</span>}
               </div>
-               <h2 className="font-display break-words text-[24px] font-extrabold leading-tight tracking-[-.045em] text-[#1c403b] dark:text-[#e5edf0]" data-testid="text-analysis-name">{content.name}</h2>
+               <h2 className="font-display break-words text-[24px] font-extrabold leading-tight tracking-[-.045em] text-[#113A36] dark:text-[#ECF9F9]" data-testid="text-analysis-name">{content.name}</h2>
             </div>
           </div>
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-2" data-print-hide>
-             <button type="button" onClick={onReadAloud} className={`focus-ring flex min-h-10 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${isSpeaking ? 'border-[#a7c5ed] bg-[#eff5ff] text-[#2862ac] dark:border-[#254166] dark:bg-[#152438] dark:text-[#60a5fa]' : 'border-[#efc3c0] bg-[#fff5f4] text-[#b44d48] hover:bg-[#ffedeb] dark:border-[#552828] dark:bg-[#291717] dark:text-[#f87171] dark:hover:bg-[#331c1c]'}`} aria-pressed={isSpeaking} aria-label={isSpeaking ? 'Stop read aloud' : 'Read aloud'} data-state={isSpeaking ? 'on' : 'off'} data-testid="button-read-aloud">
+             <button type="button" onClick={onReadAloud} className={`focus-ring flex min-h-10 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${isSpeaking ? 'border-indigo-400 bg-indigo-50 text-indigo-700 dark:border-indigo-400/60 dark:bg-indigo-950/50 dark:text-indigo-200' : 'border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100 dark:border-teal-600/60 dark:bg-[#13353A] dark:text-teal-200 dark:hover:bg-[#18444A]'}`} aria-pressed={isSpeaking} aria-label={isSpeaking ? 'Stop read aloud' : 'Read aloud'} data-state={isSpeaking ? 'on' : 'off'} data-testid="button-read-aloud">
               <DisplayIcon size={15} /> {content.readAloud}
             </button>
-            <div className="flex items-center rounded-xl border border-[#d6e5e9] bg-[#f4fafc] p-1 dark:border-[#273740] dark:bg-[#142127]" role="group" aria-label="Read aloud language">
-               <button type="button" onClick={() => onLanguageChange('en-IN')} className={`focus-ring rounded-lg px-2 py-1.5 text-[10px] font-extrabold ${speechLanguage === 'en-IN' ? 'bg-white text-[#286c7b] shadow-sm dark:bg-[#1c272d] dark:text-[#5bc1dc]' : 'text-[#78919a] dark:text-[#8ea4ad]'}`} aria-pressed={speechLanguage === 'en-IN'} aria-label="Read aloud in English" data-state={speechLanguage === 'en-IN' ? 'on' : 'off'} data-testid="button-language-english">EN</button>
-               <button type="button" onClick={() => onLanguageChange('hi-IN')} className={`focus-ring rounded-lg px-2 py-1.5 text-[10px] font-extrabold ${speechLanguage === 'hi-IN' ? 'bg-white text-[#286c7b] shadow-sm dark:bg-[#1c272d] dark:text-[#5bc1dc]' : 'text-[#78919a] dark:text-[#8ea4ad]'}`} aria-pressed={speechLanguage === 'hi-IN'} aria-label="Read aloud in Hindi" data-state={speechLanguage === 'hi-IN' ? 'on' : 'off'} data-testid="button-language-hindi">हिंदी</button>
+            <div className="flex items-center rounded-xl border border-[#CBE2E6] bg-[#F2F9F8] p-1 dark:border-[#1F4248] dark:bg-[#09191C]" role="group" aria-label="Read aloud language">
+               <button type="button" onClick={() => onLanguageChange('en-IN')} className={`focus-ring rounded-lg px-2.5 py-1.5 text-[10px] font-extrabold transition-all ${speechLanguage === 'en-IN' ? 'bg-gradient-to-r from-[#0D9488] to-[#06B6D4] text-white shadow-sm' : 'text-[#476870] hover:text-[#0D9488] dark:text-[#9EC2C7] dark:hover:text-white'}`} aria-pressed={speechLanguage === 'en-IN'} aria-label="Read aloud in English" data-state={speechLanguage === 'en-IN' ? 'on' : 'off'} data-testid="button-language-english">EN</button>
+               <button type="button" onClick={() => onLanguageChange('hi-IN')} className={`focus-ring rounded-lg px-2.5 py-1.5 text-[10px] font-extrabold transition-all ${speechLanguage === 'hi-IN' ? 'bg-gradient-to-r from-[#0D9488] to-[#06B6D4] text-white shadow-sm' : 'text-[#476870] hover:text-[#0D9488] dark:text-[#9EC2C7] dark:hover:text-white'}`} aria-pressed={speechLanguage === 'hi-IN'} aria-label="Read aloud in Hindi" data-state={speechLanguage === 'hi-IN' ? 'on' : 'off'} data-testid="button-language-hindi">हिंदी</button>
             </div>
           </div>
         </div>
@@ -314,9 +314,9 @@ function ResultCard({
           {!familyPresets.includes(familyMember) && <input value={familyMember} onChange={(event) => onFamilyMemberChange(event.target.value)} placeholder="Family member name" aria-label="Custom family member name" className="focus-ring min-w-[150px] rounded-lg border border-[#cfe3dc] bg-white px-3 py-2 text-xs text-[#355c53] dark:border-[#273740] dark:bg-[#1c272d] dark:text-[#e5edf0]" data-testid="input-custom-family-member" />}
         </div>
       </div>
-      <div className="flex items-start gap-2 border-t border-[#d9e1e5] bg-[#f5f8f9] px-5 py-4 text-[11px] leading-relaxed text-[#6d7f88] dark:border-[#273740] dark:bg-[#131b1f] dark:text-[#8ba1a8] sm:px-7">
-        <Info size={14} className="mt-0.5 shrink-0 text-[#758d98] dark:text-[#8ea4ad]" />
-        <span><strong className="font-semibold text-[#526a74] dark:text-[#c4d6dc]">{content.disclaimer}</strong></span>
+      <div className="flex items-start gap-2 border-t border-[#EDE2C2] border-l-4 border-l-amber-500 bg-amber-50/75 px-5 py-4 text-[11px] leading-relaxed text-[#6E5623] dark:border-[#1F4248] dark:border-l-amber-400 dark:bg-[#1A261E] dark:text-[#FDE68A] sm:px-7">
+        <Info size={14} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+        <span><strong className="font-semibold text-[#5C4415] dark:text-[#FEF3C7]">{content.disclaimer}</strong></span>
       </div>
     </section>
   );
@@ -326,13 +326,13 @@ function RecentMiniList({ history }: { history: ScanRecord[] }) {
   if (!history.length) return null;
   return (
     <div className="mt-8">
-      <div className="mb-3 flex items-center justify-between"><p className="text-[11px] font-bold uppercase tracking-[.18em] text-[#89a49d]">This session</p><span className="text-xs text-[#92aaa4]">{history.length} {history.length === 1 ? 'scan' : 'scans'}</span></div>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="mb-3 flex items-center justify-between"><p className="text-[11px] font-bold uppercase tracking-[.18em] text-[#5B7D78] dark:text-[#A6C8CC]">This session</p><span className="text-xs font-medium text-[#5B7D78] dark:text-[#90B8BD]">{history.length} {history.length === 1 ? 'scan' : 'scans'}</span></div>
+      <div className="grid gap-3 sm:grid-cols-2">
         {history.slice(0, 2).map((record) => {
           const meta = statusMeta(record.analysis.expiryStatus);
-          return <div key={record.id} className="flex items-center gap-3 rounded-2xl border border-[#dfece7] bg-white p-3 transition-colors hover:border-[#b9d9cf]" data-testid={`card-recent-scan-${record.id}`}>
-            <img src={record.image.dataUrl} alt="" className="h-12 w-12 rounded-xl border border-[#e0ece8] object-cover" />
-            <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold text-[#3a5d55]">{record.analysis.nameEnglish || 'Unidentified scan'}</p><p className="mt-0.5 text-xs text-[#92aaa4]">{new Date(record.createdAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</p></div>
+          return <div key={record.id} className="flex items-center gap-3 rounded-2xl border border-[#EDE2C2] border-l-4 border-l-amber-500 bg-white p-3 shadow-xs transition-colors hover:border-amber-300 dark:border-[#1F4248] dark:border-l-amber-400 dark:bg-[#102A2E]" data-testid={`card-recent-scan-${record.id}`}>
+            <img src={record.image.dataUrl} alt="" className="h-12 w-12 rounded-xl border border-[#e0ece8] object-cover dark:border-[#1F4248]" />
+            <div className="min-w-0 flex-1"><p className="truncate text-sm font-bold text-[#113A36] dark:text-[#ECF9F9]">{record.analysis.nameEnglish || 'Unidentified scan'}</p><p className="mt-0.5 text-xs text-[#6B8A84] dark:text-[#A6C8CC]">{new Date(record.createdAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</p></div>
             <span className={`h-2 w-2 rounded-full ${meta.label.startsWith('Danger') ? 'bg-[#d16354]' : meta.label.startsWith('Use') ? 'bg-[#d3a244]' : 'bg-[#54a78c]'}`} />
           </div>;
         })}
@@ -490,11 +490,11 @@ export function Home({ history, onAddHistory, onUpdateHistory }: HomeProps) {
     <div className="mx-auto max-w-[940px]">
       <div className="rise-in mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.2em] text-[#3b917c]"><Sparkles size={14} /> A little more clarity</p>
-          <h1 className="font-display text-[34px] font-extrabold leading-[1.05] tracking-[-.055em] text-[#173d37] sm:text-[44px]">Because Every Family Deserves to<br className="hidden sm:block" /> Understand Their Medicine.</h1>
-          <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-[#718d85]">Scan a medicine or lab report and get a calm, plain-language summary of what matters now.</p>
+          <p className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.2em] text-[#0D9488] dark:text-[#2DD4BF]"><Sparkles size={14} /> A little more clarity</p>
+          <h1 className="font-display text-[34px] font-extrabold leading-[1.05] tracking-[-.055em] text-[#113A36] dark:text-[#ECF9F9] sm:text-[44px]">Because Every Family Deserves to<br className="hidden sm:block" /> Understand Their Medicine.</h1>
+          <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-[#587670] dark:text-[#A6C8CC]">Scan a medicine or lab report and get a calm, plain-language summary of what matters now.</p>
         </div>
-         {hasResult && <button type="button" onClick={reset} className="focus-ring flex min-h-11 items-center justify-center gap-2 self-start rounded-xl border border-[#cfe3dc] bg-white px-4 py-2.5 text-sm font-bold text-[#47756b] transition-colors hover:bg-[#edf8f3] sm:self-end" data-testid="button-new-scan"><RefreshCcw size={15} /> New scan</button>}
+         {hasResult && <button type="button" onClick={reset} className="focus-ring flex min-h-11 items-center justify-center gap-2 self-start rounded-xl border border-[#D2E8E4] bg-white px-4 py-2.5 text-sm font-bold text-[#0F766E] transition-colors hover:bg-[#F2F9F8] dark:border-[#1F4248] dark:bg-[#102A2E] dark:text-[#5EEAD4] sm:self-end" data-testid="button-new-scan"><RefreshCcw size={15} /> New scan</button>}
       </div>
 
       {!image && !analysis && showOnboardingHint && (
@@ -512,13 +512,13 @@ export function Home({ history, onAddHistory, onUpdateHistory }: HomeProps) {
       )}
        {analysis && image && <ResultCard analysis={analysis} image={image} speechLanguage={speechLanguage} isSpeaking={isSpeaking} onLanguageChange={changeLanguage} onReadAloud={readAloud} familyMember={familyMember} onFamilyMemberChange={changeFamilyMember} />}
       {analysis && image && reminderFrequency && (
-        <section className="rise-in mt-4 flex flex-col gap-3 rounded-2xl border border-[#d6e5ef] bg-[#f3f9fd] p-4 sm:flex-row sm:items-center sm:justify-between" data-testid="card-medicine-reminder" data-print-hide>
+        <section className="rise-in mt-4 flex flex-col gap-3 rounded-2xl border border-[#D2E8E4] border-l-4 border-l-[#0D9488] bg-white p-4 shadow-xs dark:border-[#1F4248] dark:border-l-[#2DD4BF] dark:bg-[#102A2E] sm:flex-row sm:items-center sm:justify-between" data-testid="card-medicine-reminder" data-print-hide>
           <div className="flex items-start gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e0f0fa] text-[#397e91]"><BellRing size={17} /></span>
-            <div><p className="text-sm font-bold text-[#2c5967]">Set a reminder for this medicine?</p><p className="mt-0.5 text-xs text-[#6e8a96]">Frequency detected: {reminderFrequency.label}. Reminders stay active for this session.</p></div>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-[#0D9488] dark:bg-[#134E4A] dark:text-[#5EEAD4]"><BellRing size={17} /></span>
+            <div><p className="text-sm font-bold text-[#113A36] dark:text-[#ECF9F9]">Set a reminder for this medicine?</p><p className="mt-0.5 text-xs text-[#587670] dark:text-[#A6C8CC]">Frequency detected: {reminderFrequency.label}. Reminders stay active for this session.</p></div>
           </div>
-          {reminderStatus === 'scheduled' ? <span className="text-xs font-bold text-[#2d8a70]" role="status" data-testid="status-reminder-scheduled">Reminder set for this session</span> : (
-            <button type="button" onClick={scheduleReminder} className="focus-ring inline-flex min-h-10 items-center justify-center rounded-xl border border-[#a9cfdf] bg-white px-3.5 py-2 text-xs font-bold text-[#397e91] hover:bg-[#e7f5f8]" data-testid="button-set-reminder">Allow reminders</button>
+          {reminderStatus === 'scheduled' ? <span className="text-xs font-bold text-[#0D9488] dark:text-[#5EEAD4]" role="status" data-testid="status-reminder-scheduled">Reminder set for this session</span> : (
+            <button type="button" onClick={scheduleReminder} className="focus-ring inline-flex min-h-10 items-center justify-center rounded-xl bg-gradient-to-r from-[#0D9488] to-[#06B6D4] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-all hover:from-[#0F766E] hover:to-[#0891B2]" data-testid="button-set-reminder">Allow reminders</button>
           )}
           {reminderStatus === 'denied' && <span className="text-xs font-semibold text-[#b44d48]" role="alert">Notifications are blocked in this browser.</span>}
           {reminderStatus === 'unsupported' && <span className="text-xs font-semibold text-[#b44d48]" role="alert">This browser cannot schedule notifications.</span>}
@@ -526,9 +526,9 @@ export function Home({ history, onAddHistory, onUpdateHistory }: HomeProps) {
       )}
       {!analysis && !image && <RecentMiniList history={history} />}
 
-      <div className="mt-10 flex flex-col gap-4 border-t border-[#dfece7] pt-5 text-xs text-[#89a49d] sm:flex-row sm:items-center sm:justify-between">
-        <span className="flex items-center gap-2"><ShieldCheck size={15} className="text-[#4e9986]" /> No diagnosis. No judgement. Just a helpful starting point.</span>
-        <span className="flex items-center gap-1.5"><Mic2 size={13} /> Voice read-aloud available after results</span>
+      <div className="mt-10 flex flex-col gap-3 rounded-2xl border border-[#EDE2C2] border-l-4 border-l-amber-500 bg-amber-50/75 px-4 py-3 text-xs font-medium text-[#6E5623] dark:border-[#1F4248] dark:border-l-amber-400 dark:bg-[#1A261E] dark:text-[#FDE68A] sm:flex-row sm:items-center sm:justify-between">
+        <span className="flex items-center gap-2"><ShieldCheck size={15} className="shrink-0 text-amber-600 dark:text-amber-400" /> No diagnosis. No judgement. Just a helpful starting point.</span>
+        <span className="flex items-center gap-1.5 text-[#587670] dark:text-[#A6C8CC]"><Mic2 size={13} /> Voice read-aloud available after results</span>
       </div>
     </div>
   );
