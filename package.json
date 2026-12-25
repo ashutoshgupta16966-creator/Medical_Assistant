@@ -4,7 +4,8 @@
   "license": "MIT",
   "private": true,
   "workspaces": [
-    "artifacts/*",
+    "frontend",
+    "backend",
     "lib/*"
   ],
   "scripts": {

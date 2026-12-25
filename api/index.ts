@@ -5,10 +5,11 @@
  * Vercel routes all `/api/**` requests here (see vercel.json).
  *
  * Environment variables required (set in Vercel Project Settings → Environment):
- *   GEMINI_API_KEY  — Google Generative AI key
- *   GEMINI_MODEL    — (optional) override primary model, default: gemini-3.7-flash
+ *   GEMINI_API_KEY     — Google Generative AI key
+ *   ANTHROPIC_API_KEY  — Anthropic Claude API key
+ *   AI_MODELS          — (optional) comma-separated fallback model override
  */
 
-import app from "../artifacts/api-server/src/app.js";
+import app from "../backend/src/app.js";
 
 export default app;

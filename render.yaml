@@ -3,7 +3,7 @@ services:
     name: medical-assistant
     runtime: node
     plan: free
-    buildCommand: npm install && npm run build
+    buildCommand: npm install && npm run build && npm run build --workspace=@workspace/api-server
     startCommand: npm start
     healthCheckPath: /api/healthz
     envVars:
@@ -13,5 +13,3 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
-      - key: GEMINI_MODEL
-        value: gemini-3.8-flash

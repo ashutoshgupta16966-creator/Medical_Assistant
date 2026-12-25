@@ -11,34 +11,28 @@ export interface ModelTier {
 
 /**
  * Fallback chain in exact order:
- * Tier 1: claude-opus-4.8 (Anthropic API ID: claude-opus-4-8)
- * Tier 2: claude-sonnet-4.6 (Anthropic API ID: claude-sonnet-4-6)
- * Tier 3: gemini-3.8-flash
- * Tier 4: gemini-3.7-flash
- * Tier 5: gemini-3.6-flash
- *
- * Note on Anthropic IDs: Anthropic's official API uses hyphens rather than dots
- * in version numbers (e.g. claude-opus-4-8, claude-sonnet-4-6). We normalize
- * dot notation automatically if provided via environment overrides.
+ * 1. gemini-3.8-flash (Primary - fast & low cost)
+ * 2. gemini-3.6-flash (Fallback 1)
+ * 3. claude-fable-5   (Fallback 2)
+ * 4. claude-sonnet-5  (Fallback 3 - final backup)
  */
 export const DEFAULT_FALLBACK_TIERS: readonly ModelTier[] = [
-  { id: "claude-opus-4-8", provider: "anthropic" },
-  { id: "claude-sonnet-4-6", provider: "anthropic" },
   { id: "gemini-3.8-flash", provider: "gemini" },
-  { id: "gemini-3.7-flash", provider: "gemini" },
   { id: "gemini-3.6-flash", provider: "gemini" },
+  { id: "claude-fable-5", provider: "anthropic" },
+  { id: "claude-sonnet-5", provider: "anthropic" },
 ];
 
 export const FALLBACK_TIERS = DEFAULT_FALLBACK_TIERS;
 
-/** Per-call timeout for stuck calls (35 seconds). */
-export const MODEL_TIMEOUT_MS = 35_000;
+/** Per-call timeout for stuck calls (25 seconds). */
+export const MODEL_TIMEOUT_MS = 25_000;
 
 /** Stall timeout: fail if no new chunk arrives within 15 seconds. */
 export const STALL_TIMEOUT_MS = 15_000;
 
 /**
- * Normalizes Claude model IDs: maps dot notation (e.g. claude-opus-4.8) to hyphens (claude-opus-4-8).
+ * Normalizes Claude model IDs: maps dot notation in version segments to hyphens.
  */
 export function normalizeModelId(model: string, provider: "anthropic" | "gemini"): string {
   const trimmed = model.trim();
@@ -174,6 +168,7 @@ export interface FallbackChainResult {
   readonly text: string;
   readonly completed: boolean;
   readonly totalElapsedMs: number;
+  readonly answeredBy?: string;
 }
 
 interface StreamAttemptResult {
@@ -386,6 +381,7 @@ export async function executeFallbackChain(
   const requestStart = Date.now();
   let partialText = "";
   let successfullyCompleted = false;
+  let answeredBy: string | undefined;
 
   for (const tier of tiers) {
     const hasKey =
@@ -428,6 +424,7 @@ export async function executeFallbackChain(
       partialText = continuationUsed
         ? joinContinuation(partialText, result.text)
         : result.text;
+      answeredBy = tier.id;
     }
 
     let logResult: TierLogEntry["result"] = "error";
@@ -478,5 +475,6 @@ export async function executeFallbackChain(
     text: partialText,
     completed: successfullyCompleted,
     totalElapsedMs,
+    answeredBy,
   };
 }

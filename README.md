@@ -27,7 +27,7 @@
 
 ### **Backend & API**
 - **Server**: Node.js / Express API Server (`api-server`)
-- **AI Models**: Google Gemini Vision API 
+- **AI Models**: Google Gemini (`gemini-3.8-flash`, `gemini-3.6-flash`) with Anthropic Claude (`claude-fable-5`, `claude-sonnet-5`) fallback chain
 - **API Specs**: API Client with Zod validation (`api-client-react`)
 
 ---
@@ -36,25 +36,33 @@
 
 ```text
 Medical_Assistant/
-├── api/                  # API entry points (index.ts)
-├── artifacts/
-│   ├── api-server/       # Express/Node backend service
-│   │   ├── src/          # API route handlers & services
-│   │   ├── build.mjs     # Build script
-│   │   └── package.json
-│   └── medical-assistant/# React + Vite Frontend application
-│       ├── public/       # Static assets (favicons, robots.txt)
-│       ├── src/
-│       │   ├── components/  # Reusable UI components
-│       │   ├── hooks/       # Custom React hooks
-│       │   ├── lib/         # API clients and utilities
-│       │   ├── pages/       # App routes/views
-│       │   └── App.tsx      # Main application component
-│       ├── vercel.json     # Vercel deployment configuration
-│       └── vite.config.ts  # Vite build configuration
+├── api/                  # Vercel serverless API entry point (index.ts)
+├── backend/              # Express/Node backend service
+│   ├── src/              # API routes, AI fallback chain & server entry
+│   ├── .env.example      # Backend environment variable template
+│   ├── build.mjs         # Backend esbuild script
+│   ├── tsconfig.json     # Backend TypeScript config
+│   └── package.json      # Backend dependencies & scripts
+├── frontend/             # React + Vite frontend application
+│   ├── public/           # Static assets, PWA manifest, icons & service worker
+│   ├── src/
+│   │   ├── components/   # Reusable UI components
+│   │   ├── hooks/        # Custom React hooks
+│   │   ├── lib/          # Utilities & helpers
+│   │   ├── pages/        # App routes/views
+│   │   ├── test/         # Vitest unit tests
+│   │   └── App.tsx       # Main application component
+│   ├── vercel.json       # Vercel deployment configuration
+│   ├── vite.config.ts    # Vite build configuration
+│   ├── vitest.config.ts  # Vitest test configuration
+│   ├── tsconfig.json     # Frontend TypeScript config
+│   └── package.json      # Frontend dependencies & scripts
+├── lib/                  # Shared workspace packages (api-client-react, api-zod, api-spec)
+├── .env.example          # Root environment variable template
 ├── render.yaml           # Render deployment configuration
 ├── tsconfig.base.json    # Base TypeScript config
-└── package.json          # Root dependencies & scripts
+├── tsconfig.json         # Root TypeScript project references
+└── package.json          # Root workspaces & scripts
 ```
 ---
 

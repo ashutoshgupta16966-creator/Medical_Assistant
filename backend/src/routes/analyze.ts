@@ -12,13 +12,11 @@ const router: IRouter = Router();
 
 // ---------------------------------------------------------------------------
 // Fallback chain in exact order requested:
-// Tier 1: claude-opus-4.8 (Anthropic API ID: claude-opus-4-8)
-// Tier 2: claude-sonnet-4.6 (Anthropic API ID: claude-sonnet-4-6)
-// Tier 3: gemini-3.8-flash
-// Tier 4: gemini-3.7-flash
-// Tier 5: gemini-3.6-flash
+// 1. gemini-3.8-flash (Primary - fast & low cost)
+// 2. gemini-3.6-flash (Fallback 1)
+// 3. claude-fable-5   (Fallback 2)
+// 4. claude-sonnet-5  (Fallback 3 - final backup)
 //
-// Note: Anthropic official API uses hyphens in IDs (claude-opus-4-8, claude-sonnet-4-6).
 // The list can be overridden via optional env variable AI_MODELS or GEMINI_MODELS.
 // ---------------------------------------------------------------------------
 export const ROUTE_FALLBACK_TIERS = FALLBACK_TIERS;
@@ -475,8 +473,17 @@ router.post("/analyze", async (req, res) => {
     });
 
     console.log(
-      `[analyze] Total request elapsed: ${chainResult.totalElapsedMs}ms | ` +
+      `[analyze] Answered by: ${chainResult.answeredBy ?? "none"} | ` +
+        `Total request elapsed: ${chainResult.totalElapsedMs}ms | ` +
         `Chars collected: ${chainResult.text.length} | Completed: ${chainResult.completed}`,
+    );
+    req.log.info(
+      {
+        answeredBy: chainResult.answeredBy ?? "none",
+        totalElapsedMs: chainResult.totalElapsedMs,
+        completed: chainResult.completed,
+      },
+      "Analyze request completed",
     );
 
     if (!chainResult.text || chainResult.text.trim().length === 0) {

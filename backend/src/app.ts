@@ -63,8 +63,9 @@ app.use(router);
 
 // Serve frontend build if present (e.g. unified deployment on Render)
 const clientDistCandidates = [
-  path.resolve(__dirname, "../../medical-assistant/dist/public"),
-  path.resolve(process.cwd(), "artifacts/medical-assistant/dist/public"),
+  path.resolve(__dirname, "../../frontend/dist/public"),
+  path.resolve(process.cwd(), "frontend/dist/public"),
+  path.resolve(process.cwd(), "../frontend/dist/public"),
   path.resolve(process.cwd(), "dist/public"),
 ];
 
