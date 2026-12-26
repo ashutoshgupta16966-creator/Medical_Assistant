@@ -35,22 +35,22 @@
 }
 
 :root {
-  --background: 170 41% 96%; /* #F2F9F8 */
-  --foreground: 192 42% 14%;
-  --border: 172 28% 86%;
-  --input: 172 28% 86%;
-  --ring: 174 84% 31%;
+  --background: 180 50% 96%; /* #EFFAFA airy aqua canvas */
+  --foreground: 186 55% 10%;
+  --border: 182 38% 84%;
+  --input: 182 38% 84%;
+  --ring: 175 84% 36%;
   --card: 0 0% 100%; /* #FFFFFF */
-  --card-foreground: 192 42% 14%;
-  --card-border: 172 28% 86%;
+  --card-foreground: 186 55% 10%;
+  --card-border: 182 38% 84%;
   --popover: 0 0% 100%;
-  --popover-foreground: 192 42% 14%;
-  --primary: 174 84% 31%; /* #0D9488 */
+  --popover-foreground: 186 55% 10%;
+  --primary: 175 84% 34%; /* #0DA094 */
   --primary-foreground: 0 0% 100%;
-  --secondary: 173 45% 93%;
-  --secondary-foreground: 174 84% 22%;
-  --muted: 173 25% 94%;
-  --muted-foreground: 192 18% 42%;
+  --secondary: 178 48% 92%;
+  --secondary-foreground: 182 65% 20%;
+  --muted: 180 32% 93%;
+  --muted-foreground: 186 22% 38%;
   --accent: 38 92% 91%;
   --accent-foreground: 32 75% 28%;
   --destructive: 2 76% 52%;
@@ -64,22 +64,22 @@
 }
 
 .dark {
-  --background: 190 51% 7%; /* #09191C rich deep ocean canvas */
-  --foreground: 185 38% 94%; /* crisp readable off-white */
-  --border: 188 38% 21%; /* #1F4248 */
-  --input: 188 38% 21%;
-  --ring: 187 86% 43%;
-  --card: 188 48% 12%; /* #102A2E elevated card fill */
-  --card-foreground: 185 38% 94%;
-  --card-border: 188 38% 21%;
-  --popover: 188 48% 12%;
-  --popover-foreground: 185 38% 94%;
-  --primary: 187 86% 43%; /* #06B6D4 */
-  --primary-foreground: 190 60% 8%;
-  --secondary: 188 42% 17%;
-  --secondary-foreground: 174 75% 78%;
-  --muted: 188 40% 16%;
-  --muted-foreground: 186 22% 72%;
+  --background: 187 68% 5%; /* #041315 deep dark teal-black canvas */
+  --foreground: 180 42% 95%; /* crisp readable off-white */
+  --border: 186 48% 20%; /* #1A434B */
+  --input: 186 48% 20%;
+  --ring: 184 90% 45%;
+  --card: 187 52% 10%; /* #0C2529 elevated card fill */
+  --card-foreground: 180 42% 95%;
+  --card-border: 186 48% 20%;
+  --popover: 187 52% 10%;
+  --popover-foreground: 180 42% 95%;
+  --primary: 184 90% 45%; /* #0BCAD9 */
+  --primary-foreground: 187 70% 7%;
+  --secondary: 187 46% 14%;
+  --secondary-foreground: 174 75% 80%;
+  --muted: 187 44% 13%;
+  --muted-foreground: 182 24% 72%;
   --accent: 38 55% 20%;
   --accent-foreground: 38 92% 85%;
   --destructive: 4 74% 58%;
@@ -154,8 +154,8 @@
 
 /* Overall App Background and Card Surface */
 .dark body {
-  background-color: #09191C !important;
-  color: #EAF6F6 !important;
+  background-color: #041315 !important;
+  color: #ECF9F9 !important;
 }
 
 .dark .surface-shadow {

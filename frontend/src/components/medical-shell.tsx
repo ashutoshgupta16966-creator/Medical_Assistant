@@ -52,40 +52,40 @@ export function MedicalShell({ children }: MedicalShellProps) {
 
   return (
     <div
-      className={`min-h-[100dvh] bg-[#F2F9F8] text-foreground transition-colors duration-200 dark:bg-[#09191C] dark:text-[#EAF6F6] ${largeText ? 'large-text' : ''}`}
+      className={`min-h-[100dvh] bg-[#EFFAFA] bg-[radial-gradient(circle_at_top_right,rgba(103,210,214,0.34),transparent_42%),radial-gradient(circle_at_bottom_left,rgba(110,231,218,0.32),transparent_40%)] text-foreground transition-colors duration-200 dark:bg-[#041315] dark:bg-[radial-gradient(circle_at_top_right,rgba(13,148,136,0.22),transparent_42%),radial-gradient(circle_at_bottom_left,rgba(6,182,212,0.16),transparent_40%)] dark:text-[#ECF9F9] ${largeText ? 'large-text' : ''}`}
       data-text-size={largeText ? 'large' : 'normal'}
     >
-      <header className="sticky top-0 z-30 border-b border-[#D2E8E4] bg-white/95 backdrop-blur-md transition-colors duration-200 dark:border-[#1F4248] dark:bg-[#0C2125]/95">
-        <div className="mx-auto flex max-w-[1320px] flex-col gap-2 px-3 py-2.5 md:h-[72px] md:flex-row md:items-center md:justify-between md:px-6 md:py-0 lg:px-10">
-          <div className="flex items-center justify-between gap-2">
+      <header className="sticky top-0 z-30 border-b border-[#CBE6E8] bg-[#EFFAFA]/85 backdrop-blur-md transition-colors duration-200 dark:border-[#184047] dark:bg-[#041619]/85">
+        <div className="mx-auto flex max-w-[1320px] flex-col gap-2.5 px-3 py-3 md:flex-row md:flex-wrap md:items-center md:justify-between md:px-6 lg:px-10">
+          <div className="flex w-full items-center justify-between gap-2 md:w-auto md:flex-1">
             <Link href="/" className="focus-ring group flex min-w-0 items-center gap-2.5 rounded-lg sm:gap-3" data-testid="link-brand">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[13px] bg-gradient-to-br from-[#0D9488] to-[#06B6D4] text-white shadow-[0_8px_20px_rgba(13,148,136,0.22)] transition-transform duration-200 group-hover:-rotate-3 sm:h-10 sm:w-10">
-                <HeartPulse size={20} strokeWidth={2.2} />
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-gradient-to-br from-[#14B8A6] to-[#0891B2] text-white shadow-[0_8px_22px_rgba(13,148,136,0.35)] transition-transform duration-200 group-hover:-rotate-3 sm:h-11 sm:w-11">
+                <HeartPulse size={22} strokeWidth={2.2} />
               </span>
               <span className="min-w-0">
-                <span className="font-display block whitespace-nowrap text-[15px] font-extrabold tracking-[-.03em] text-[#113A36] dark:text-[#ECF9F9] sm:text-[17px]">
+                <span className="font-display block whitespace-nowrap text-[18px] font-extrabold tracking-[-.03em] text-[#0B2426] dark:text-[#F0FCFC] sm:text-[20px]">
                   Medical Assistant
                 </span>
-                <span className="hidden text-[10px] font-semibold uppercase tracking-[.16em] text-[#5B7D78] dark:text-[#90B8BD] sm:block">
+                <span className="hidden text-[10px] font-semibold uppercase tracking-[.16em] text-[#4C7A7C] dark:text-[#7EB2B6] sm:block">
                   A clearer next step
                 </span>
               </span>
             </Link>
 
             <div
-              className="flex items-center gap-1.5 rounded-full border border-[#D2E8E4] bg-[#F2F9F8] px-2.5 py-1 text-[10px] font-semibold text-[#3C6865] dark:border-[#1F4248] dark:bg-[#102A2E] dark:text-[#A6C8CC] md:hidden"
-              aria-hidden="true"
+              className="flex shrink-0 items-center gap-1.5 rounded-full border border-[#C3E2E4] bg-white/80 px-3 py-1.5 text-xs font-bold text-[#143E41] shadow-xs dark:border-[#1F4F56] dark:bg-[#092428]/90 dark:text-[#ECF9F9]"
+              data-testid="status-service"
             >
               <span
-                className={`h-1.5 w-1.5 rounded-full ${
+                className={`h-2 w-2 rounded-full ${
                   health.isLoading
-                    ? 'soft-pulse bg-[#d2a748]'
+                    ? 'soft-pulse bg-[#F59E0B] dark:bg-[#FBBF24]'
                     : serviceReady
                     ? 'bg-[#10B981]'
-                    : 'bg-[#d97706]'
+                    : 'bg-[#F59E0B]'
                 }`}
               />
-              {health.isLoading ? 'Checking' : serviceReady ? 'Ready' : 'Offline'}
+              {health.isLoading ? 'Checking' : serviceReady ? 'Ready' : 'Check connection'}
             </div>
           </div>
 
@@ -94,10 +94,10 @@ export function MedicalShell({ children }: MedicalShellProps) {
             <button
               type="button"
               onClick={() => setLargeText((current) => !current)}
-              className={`focus-ring flex min-h-[42px] flex-col items-center justify-center gap-0.5 rounded-xl border px-1.5 py-1 text-center transition-all md:min-h-0 md:flex-row md:gap-1.5 md:rounded-full md:px-3 md:py-2 ${
+              className={`focus-ring flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-2xl border px-1 py-1.5 text-center transition-all md:min-h-0 md:flex-row md:gap-1.5 md:rounded-full md:px-3.5 md:py-2 ${
                 largeText
-                  ? 'border-[#0D9488] bg-gradient-to-r from-[#0D9488] to-[#06B6D4] text-white shadow-sm dark:border-[#22D3EE]'
-                  : 'border-[#D2E8E4] bg-[#F2F9F8] text-[#355E5B] hover:bg-[#E4F3F1] dark:border-[#1F4248] dark:bg-[#102A2E] dark:text-[#C4E2E5] dark:hover:bg-[#15373C]'
+                  ? 'border-[#0D9488] bg-gradient-to-r from-[#0FB9AC] to-[#06B6D4] text-white shadow-[0_6px_16px_rgba(6,182,212,0.28)] dark:border-[#22D3EE]'
+                  : 'border-[#CBE6E8] bg-white/80 text-[#123A3D] hover:bg-white dark:border-[#1C4D54] dark:bg-[#072125]/85 dark:text-[#E2F5F5] dark:hover:bg-[#0D3238]'
               }`}
               aria-pressed={largeText}
               data-state={largeText ? 'on' : 'off'}
@@ -105,7 +105,10 @@ export function MedicalShell({ children }: MedicalShellProps) {
               title="Accessibility: Toggle Large Text"
               data-testid="button-toggle-text-size"
             >
-              <Accessibility size={15} className="shrink-0" />
+              <span className="font-display text-[15px] font-extrabold leading-none md:hidden" aria-hidden="true">
+                Aa
+              </span>
+              <Accessibility size={15} className="hidden shrink-0 md:block" aria-hidden="true" />
               <span className="whitespace-nowrap text-[10px] font-bold leading-tight md:text-xs">
                 {largeText ? 'Normal' : 'Large Text'}
               </span>
@@ -115,67 +118,50 @@ export function MedicalShell({ children }: MedicalShellProps) {
             <button
               type="button"
               onClick={toggleTheme}
-              className="focus-ring flex min-h-[42px] flex-col items-center justify-center gap-0.5 rounded-xl border border-[#D2E8E4] bg-[#F2F9F8] px-1.5 py-1 text-center text-[#355E5B] transition-colors hover:bg-[#E4F3F1] dark:border-[#1F4248] dark:bg-[#102A2E] dark:text-[#C4E2E5] dark:hover:bg-[#15373C] md:min-h-0 md:flex-row md:gap-1.5 md:rounded-full md:px-3 md:py-2"
+              className="focus-ring flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-2xl border border-[#CBE6E8] bg-white/80 px-1 py-1.5 text-center text-[#123A3D] transition-colors hover:bg-white dark:border-[#1C4D54] dark:bg-[#072125]/85 dark:text-[#E2F5F5] dark:hover:bg-[#0D3238] md:min-h-0 md:flex-row md:gap-1.5 md:rounded-full md:px-3.5 md:py-2"
               aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
               title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
               data-testid="button-toggle-theme"
             >
               {isDark ? (
-                <Sun size={15} className="shrink-0 text-amber-400" />
+                <Sun size={18} className="shrink-0 text-[#FBBF24] md:h-4 md:w-4" />
               ) : (
-                <Moon size={15} className="shrink-0 text-[#355E5B]" />
+                <Moon size={18} className="shrink-0 text-[#123A3D] md:h-4 md:w-4" />
               )}
               <span className="whitespace-nowrap text-[10px] font-bold leading-tight md:text-xs">
                 {isDark ? 'Light' : 'Dark'}
               </span>
             </button>
 
-            {/* Service status indicator on wider screens */}
-            <div
-              className="hidden items-center gap-2 rounded-full border border-[#D2E8E4] bg-[#F2F9F8] px-3 py-1.5 text-xs font-semibold text-[#3C6865] dark:border-[#1F4248] dark:bg-[#102A2E] dark:text-[#A6C8CC] xl:flex"
-              data-testid="status-service"
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  health.isLoading
-                    ? 'soft-pulse bg-[#d2a748]'
-                    : serviceReady
-                    ? 'bg-[#10B981]'
-                    : 'bg-[#d97706]'
-                }`}
-              />
-              {health.isLoading ? 'Checking' : serviceReady ? 'Ready' : 'Check connection'}
-            </div>
-
             {/* 3. History Button */}
             <Link
               href="/history"
-              className={`focus-ring flex min-h-[42px] flex-col items-center justify-center gap-0.5 rounded-xl border px-1.5 py-1 text-center transition-all md:min-h-0 md:flex-row md:gap-1.5 md:rounded-full md:px-3.5 md:py-2 ${
+              className={`focus-ring flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-2xl border px-1 py-1.5 text-center transition-all md:min-h-0 md:flex-row md:gap-1.5 md:rounded-full md:px-3.5 md:py-2 ${
                 location === '/history'
                   ? 'border-amber-500 bg-amber-500 text-white shadow-sm dark:border-amber-400 dark:bg-amber-400 dark:text-slate-950'
-                  : 'border-[#D2E8E4] bg-[#F2F9F8] text-[#355E5B] hover:bg-[#E4F3F1] dark:border-[#1F4248] dark:bg-[#102A2E] dark:text-[#C4E2E5] dark:hover:bg-[#15373C]'
+                  : 'border-[#CBE6E8] bg-white/80 text-[#123A3D] hover:bg-white dark:border-[#1C4D54] dark:bg-[#072125]/85 dark:text-[#E2F5F5] dark:hover:bg-[#0D3238]'
               }`}
               aria-label="History of recent scans"
               title="Recent Scan History"
               data-testid="link-history-header"
             >
-              <History size={15} className="shrink-0" />
+              <History size={18} className="shrink-0 md:h-4 md:w-4" />
               <span className="whitespace-nowrap text-[10px] font-bold leading-tight md:text-xs">History</span>
             </Link>
 
             {/* 4. Health Chat Button */}
             <Link
               href="/chat"
-              className={`focus-ring flex min-h-[42px] flex-col items-center justify-center gap-0.5 rounded-xl border px-1.5 py-1 text-center transition-all md:min-h-0 md:flex-row md:gap-1.5 md:rounded-full md:px-3.5 md:py-2 ${
+              className={`focus-ring flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-2xl border px-1 py-1.5 text-center transition-all md:min-h-0 md:flex-row md:gap-1.5 md:rounded-full md:px-3.5 md:py-2 ${
                 location === '/chat'
                   ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm dark:border-indigo-400 dark:bg-indigo-400 dark:text-slate-950'
-                  : 'border-[#D2E8E4] bg-[#F2F9F8] text-[#355E5B] hover:bg-[#E4F3F1] dark:border-[#1F4248] dark:bg-[#102A2E] dark:text-[#C4E2E5] dark:hover:bg-[#15373C]'
+                  : 'border-[#CBE6E8] bg-white/80 text-[#123A3D] hover:bg-white dark:border-[#1C4D54] dark:bg-[#072125]/85 dark:text-[#E2F5F5] dark:hover:bg-[#0D3238]'
               }`}
               aria-label="Health Chat & Symptom Checker"
               title="Health Chat / Symptom Checker"
               data-testid="link-chat-header"
             >
-              <MessageCircle size={15} className="shrink-0" />
+              <MessageCircle size={18} className="shrink-0 md:h-4 md:w-4" />
               <span className="whitespace-nowrap text-[10px] font-bold leading-tight md:text-xs">Health Chat</span>
             </Link>
 
@@ -183,24 +169,24 @@ export function MedicalShell({ children }: MedicalShellProps) {
             <button
               type="button"
               onClick={() => setQrModalOpen(true)}
-              className={`focus-ring flex min-h-[42px] flex-col items-center justify-center gap-0.5 rounded-xl border px-1.5 py-1 text-center transition-all md:min-h-0 md:flex-row md:gap-1.5 md:rounded-full md:px-3.5 md:py-2 ${
+              className={`focus-ring flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-2xl border px-1 py-1.5 text-center transition-all md:min-h-0 md:flex-row md:gap-1.5 md:rounded-full md:px-3.5 md:py-2 ${
                 qrModalOpen
-                  ? 'border-[#0D9488] bg-gradient-to-r from-[#0D9488] to-[#06B6D4] text-white shadow-sm dark:border-[#22D3EE]'
-                  : 'border-[#D2E8E4] bg-[#F2F9F8] text-[#355E5B] hover:bg-[#E4F3F1] dark:border-[#1F4248] dark:bg-[#102A2E] dark:text-[#C4E2E5] dark:hover:bg-[#15373C]'
+                  ? 'border-[#0D9488] bg-gradient-to-r from-[#0FB9AC] to-[#06B6D4] text-white shadow-sm dark:border-[#22D3EE]'
+                  : 'border-[#CBE6E8] bg-[#FFFFFF]/90 text-[#0B2426] hover:bg-white dark:border-[#1C4D54] dark:bg-[#041619] dark:text-[#ECF9F9] dark:hover:bg-[#0D3238]'
               }`}
               aria-label="Show app QR code"
               title="Show App QR Code"
               data-testid="button-open-qr"
             >
-              <QrCode size={15} className="shrink-0" />
-              <span className="whitespace-nowrap text-[10px] font-bold leading-tight md:text-xs">QR</span>
+              <QrCode size={18} className="shrink-0 md:h-4 md:w-4" />
+              <span className="whitespace-nowrap text-[10px] font-extrabold leading-tight md:text-xs">QR</span>
             </button>
           </div>
         </div>
       </header>
 
       <div className="mx-auto grid min-h-[calc(100dvh-72px)] max-w-[1320px] lg:grid-cols-[224px_1fr]">
-        <aside className="hidden border-r border-[#D2E8E4] bg-white/60 px-5 py-8 transition-colors duration-200 dark:border-[#1F4248] dark:bg-[#0B1E22]/75 lg:block">
+        <aside className="hidden border-r border-[#CBE6E8] bg-white/55 px-5 py-8 transition-colors duration-200 dark:border-[#184047] dark:bg-[#05181B]/75 lg:block">
           <p className="mb-4 px-3 text-[10px] font-bold uppercase tracking-[.2em] text-[#5B7D78] dark:text-[#90B8BD]">
             Workspace
           </p>
