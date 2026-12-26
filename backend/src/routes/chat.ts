@@ -16,10 +16,10 @@ const router: IRouter = Router();
 
 // ---------------------------------------------------------------------------
 // Fallback chain in exact order requested:
-// 1. gemini-3.8-flash (Primary - fast & low cost)
-// 2. gemini-3.6-flash (Fallback 1)
-// 3. claude-fable-5   (Fallback 2)
-// 4. claude-sonnet-5  (Fallback 3 - final backup)
+// 1. gemini-3.8-flash      (Primary)
+// 2. gemini-3.5-flash-lite (Fallback 1 - fast & low cost)
+// 3. claude-sonnet-5-6     (Fallback 2)
+// 4. claude-haiku-5-5      (Fallback 3 - final backup)
 //
 // The list can be overridden via optional env variable AI_MODELS or GEMINI_MODELS.
 // ---------------------------------------------------------------------------
@@ -149,7 +149,9 @@ router.post("/chat", async (req, res) => {
           `[chat] Tier: ${log.model} (${log.provider}) | ` +
             `Start: ${log.startIso} | End: ${log.endIso} | Elapsed: ${log.elapsedMs}ms | ` +
             `Result: ${log.result}${log.errorType ? ` (${log.errorType})` : ""} | ` +
-            `Chars: ${log.charsCollectedSoFar} | Continuation: ${log.continuationUsed}`,
+            `Chars: ${log.charsCollectedSoFar} | Continuation: ${log.continuationUsed}` +
+            (log.errorBody ? ` | ErrorBody: ${log.errorBody}` : "") +
+            (log.emptyDetails ? ` | EmptyDetails: ${log.emptyDetails}` : ""),
         );
         req.log.info(
           {
@@ -157,6 +159,9 @@ router.post("/chat", async (req, res) => {
             provider: log.provider,
             elapsedMs: log.elapsedMs,
             result: log.result,
+            ...(log.errorType ? { errorType: log.errorType } : {}),
+            ...(log.errorBody ? { errorBody: log.errorBody } : {}),
+            ...(log.emptyDetails ? { emptyDetails: log.emptyDetails } : {}),
             charsCollectedSoFar: log.charsCollectedSoFar,
             continuationUsed: log.continuationUsed,
           },

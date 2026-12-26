@@ -11,16 +11,16 @@ export interface ModelTier {
 
 /**
  * Fallback chain in exact order:
- * 1. gemini-3.8-flash (Primary - fast & low cost)
- * 2. gemini-3.6-flash (Fallback 1)
- * 3. claude-fable-5   (Fallback 2)
- * 4. claude-sonnet-5  (Fallback 3 - final backup)
+ * 1. gemini-3.8-flash      (Primary)
+ * 2. gemini-3.5-flash-lite (Fallback 1 - fast & low cost)
+ * 3. claude-sonnet-5-6     (Fallback 2)
+ * 4. claude-haiku-5-5      (Fallback 3 - final backup)
  */
 export const DEFAULT_FALLBACK_TIERS: readonly ModelTier[] = [
   { id: "gemini-3.8-flash", provider: "gemini" },
-  { id: "gemini-3.6-flash", provider: "gemini" },
-  { id: "claude-fable-5", provider: "anthropic" },
-  { id: "claude-sonnet-5", provider: "anthropic" },
+  { id: "gemini-3.5-flash-lite", provider: "gemini" },
+  { id: "claude-sonnet-5-6", provider: "anthropic" },
+  { id: "claude-haiku-5-5", provider: "anthropic" },
 ];
 
 export const FALLBACK_TIERS = DEFAULT_FALLBACK_TIERS;
@@ -153,6 +153,8 @@ export interface TierLogEntry {
   readonly elapsedMs: number;
   readonly result: "success" | "timeout" | "stalled" | "error" | "empty" | "skipped_no_key";
   readonly errorType?: string;
+  readonly errorBody?: string;
+  readonly emptyDetails?: string;
   readonly charsCollectedSoFar: number;
   readonly continuationUsed: boolean;
 }
@@ -176,6 +178,68 @@ interface StreamAttemptResult {
   readonly text: string;
   readonly failureReason?: "timeout" | "stall" | "error" | "empty";
   readonly error?: unknown;
+  readonly emptyDetails?: string;
+}
+
+/**
+ * Redacts API keys and bearer tokens before logging any error body to Render logs.
+ */
+function redactSecrets(input: string): string {
+  let out = input;
+  for (const secret of [process.env.GEMINI_API_KEY, process.env.ANTHROPIC_API_KEY]) {
+    if (secret && secret.trim().length > 4) {
+      out = out.split(secret.trim()).join("[REDACTED]");
+    }
+  }
+  return out
+    .replace(/sk-ant-[A-Za-z0-9_-]+/g, "[REDACTED]")
+    .replace(/\bsk-[A-Za-z0-9_-]{16,}/g, "[REDACTED]")
+    .replace(/AIza[A-Za-z0-9_-]+/g, "[REDACTED]")
+    .replace(/([?&]key=)[^&\s"']+/gi, "$1[REDACTED]")
+    .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, "$1[REDACTED]");
+}
+
+/**
+ * Extracts a safe, single-line HTTP error response body for Render diagnostics.
+ */
+export function formatLlmErrorBody(err: unknown, maxLength = 800): string {
+  if (!err) return "";
+
+  const rec = typeof err === "object" ? (err as Record<string, unknown>) : null;
+  const parts: string[] = [];
+
+  if (rec) {
+    if (typeof rec.status === "number") parts.push(`status=${rec.status}`);
+    if (typeof rec.requestID === "string" && rec.requestID) parts.push(`requestId=${rec.requestID}`);
+    if (rec.error !== undefined && rec.error !== null) {
+      try {
+        parts.push(`body=${JSON.stringify(rec.error)}`);
+      } catch {
+        parts.push(`body=${String(rec.error)}`);
+      }
+    } else if (rec.body !== undefined && rec.body !== null) {
+      try {
+        parts.push(`body=${typeof rec.body === "string" ? rec.body : JSON.stringify(rec.body)}`);
+      } catch {
+        parts.push(`body=${String(rec.body)}`);
+      }
+    }
+    if (rec.errorDetails !== undefined && rec.errorDetails !== null) {
+      try {
+        parts.push(`details=${JSON.stringify(rec.errorDetails)}`);
+      } catch {
+        parts.push(`details=${String(rec.errorDetails)}`);
+      }
+    }
+  }
+
+  const msg = err instanceof Error ? err.message : String(err);
+  if (parts.length === 0 || (msg && !parts.some((p) => p.includes(msg.slice(0, 40))))) {
+    parts.push(`message=${msg}`);
+  }
+
+  const combined = redactSecrets(parts.join(" | ").replace(/\s+/g, " ").trim());
+  return combined.length > maxLength ? `${combined.slice(0, maxLength)}...` : combined;
 }
 
 async function streamAnthropic(
@@ -247,6 +311,11 @@ async function streamAnthropic(
       if (text) {
         onChunk(text);
       }
+    } else if ((chunk as { type?: string }).type === "error") {
+      const streamErr = new Error(
+        `Anthropic stream error: ${JSON.stringify(chunk)}`,
+      );
+      throw streamErr;
     }
   }
 }
@@ -258,7 +327,7 @@ async function streamGemini(
   imagePayload: ImagePayload | undefined,
   onChunk: (chunk: string) => void,
   signal: AbortSignal,
-): Promise<void> {
+): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("GEMINI_API_KEY_MISSING");
 
@@ -278,22 +347,50 @@ async function streamGemini(
   }
   parts.push({ text: userPrompt });
 
+  // Omit deprecated sampling params (temperature/topP/topK) for Gemini 3.x compatibility
   const responseStream = await ai.models.generateContentStream({
     model,
     contents: [{ role: "user", parts }],
     config: {
       systemInstruction: systemPrompt,
-      temperature: 0.2,
       abortSignal: signal,
     },
   });
 
+  let chunkCount = 0;
+  let blockReason: string | undefined;
+  const finishReasons: string[] = [];
+  let sawThoughtPart = false;
+  let candidatesCount = 0;
+
   for await (const chunk of responseStream) {
+    chunkCount += 1;
     const text = chunk.text;
     if (text) {
       onChunk(text);
     }
+
+    if (chunk.promptFeedback?.blockReason) {
+      blockReason = String(chunk.promptFeedback.blockReason);
+    }
+    if (Array.isArray(chunk.candidates) && chunk.candidates.length > 0) {
+      candidatesCount = Math.max(candidatesCount, chunk.candidates.length);
+      const first = chunk.candidates[0];
+      if (first?.finishReason) {
+        finishReasons.push(String(first.finishReason));
+      }
+      const candParts = first?.content?.parts;
+      if (Array.isArray(candParts)) {
+        for (const p of candParts) {
+          if ((p as { thought?: boolean }).thought) {
+            sawThoughtPart = true;
+          }
+        }
+      }
+    }
   }
+
+  return `chunks=${chunkCount}, candidates=${candidatesCount}, finish=${JSON.stringify(finishReasons)}, blockReason=${blockReason ?? "none"}, sawThought=${sawThoughtPart}`;
 }
 
 async function executeTierWithTimeouts(
@@ -329,6 +426,7 @@ async function executeTierWithTimeouts(
   };
 
   try {
+    let streamMeta = "";
     if (tier.provider === "anthropic") {
       await streamAnthropic(
         tier.id,
@@ -339,7 +437,7 @@ async function executeTierWithTimeouts(
         abortController.signal,
       );
     } else {
-      await streamGemini(
+      streamMeta = await streamGemini(
         tier.id,
         systemPrompt,
         userPrompt,
@@ -350,7 +448,12 @@ async function executeTierWithTimeouts(
     }
 
     if (!accumulated || accumulated.trim().length === 0) {
-      return { completed: false, text: "", failureReason: "empty" };
+      return {
+        completed: false,
+        text: "",
+        failureReason: "empty",
+        emptyDetails: streamMeta || "stream returned no text chunks",
+      };
     }
 
     return { completed: true, text: accumulated };
@@ -439,6 +542,7 @@ export async function executeFallbackChain(
     }
 
     let errorType: string | undefined;
+    let errorBody: string | undefined;
     if (result.error) {
       const errObj = result.error as { status?: number; name?: string; message?: string };
       if (typeof errObj.status === "number") {
@@ -446,10 +550,11 @@ export async function executeFallbackChain(
       } else if (errObj.name && errObj.name !== "Error") {
         errorType = errObj.name;
       } else if (errObj.message) {
-        errorType = errObj.message.slice(0, 40);
+        errorType = redactSecrets(errObj.message).slice(0, 40);
       } else {
         errorType = "error";
       }
+      errorBody = formatLlmErrorBody(result.error);
     }
 
     options.onTierLog?.({
@@ -460,6 +565,8 @@ export async function executeFallbackChain(
       elapsedMs,
       result: logResult,
       errorType,
+      errorBody,
+      emptyDetails: result.emptyDetails,
       charsCollectedSoFar: partialText.length,
       continuationUsed,
     });
