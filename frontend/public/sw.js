@@ -1,4 +1,4 @@
-const CACHE_NAME = 'medical-assistant-shell-v1';
+const CACHE_NAME = 'medical-assistant-shell-v2';
 
 function getScopePath() {
   try {
@@ -43,19 +43,37 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
+
+  // Skip all non-GET requests (POST, PUT, DELETE, etc.)
   if (request.method !== 'GET') return;
 
-  const url = new URL(request.url);
-  const base = getScopePath();
+  let url;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return;
+  }
 
-  // Never cache or intercept /api requests (or cross-origin API calls)
-  if (
-    url.origin !== self.location.origin ||
-    url.pathname === '/api' ||
-    url.pathname.startsWith('/api/') ||
-    url.pathname === `${base}api` ||
-    url.pathname.startsWith(`${base}api/`)
-  ) {
+  // Skip cross-origin requests (e.g. backend Render URLs) and non-HTTP(S) schemes
+  if (url.origin !== self.location.origin || (url.protocol !== 'http:' && url.protocol !== 'https:')) {
+    return;
+  }
+
+  const base = getScopePath();
+  const { pathname } = url;
+
+  // Skip all API routes (/api/, /chat, /analyze, /healthz) so they go straight to the network
+  const apiPrefixes = [
+    '/api',
+    '/chat',
+    '/analyze',
+    '/healthz',
+    `${base}api`,
+    `${base}chat`,
+    `${base}analyze`,
+    `${base}healthz`,
+  ];
+  if (apiPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) {
     return;
   }
 
