@@ -6,6 +6,11 @@ import {
   executeFallbackChain,
   type TierLogEntry,
 } from "../lib/ai-fallback.js";
+import {
+  buildRagContextBlock,
+  RAG_SAFETY_SYSTEM_RULES,
+  retrieveDiseaseContext,
+} from "../rag/retriever.js";
 
 const router: IRouter = Router();
 
@@ -20,10 +25,10 @@ const router: IRouter = Router();
 // ---------------------------------------------------------------------------
 export const ROUTE_FALLBACK_TIERS = FALLBACK_TIERS;
 
-const disclaimerEnglish = "This is AI-generated guidance, not a diagnosis. Please confirm with a doctor or pharmacist.";
-const disclaimerHindi = "यह AI द्वारा बनाई गई जानकारी है, यह कोई निदान नहीं है। कृपया डॉक्टर या फार्मासिस्ट से पुष्टि करें।";
-const safetyEnglish = "If symptoms are severe, last more than 2–3 days, or include difficulty breathing, severe pain, high fever, confusion, fainting, heavy bleeding, or any other red-flag symptom, see a doctor immediately or go to the nearest hospital.";
-const safetyHindi = "अगर लक्षण गंभीर हों, 2–3 दिनों से ज़्यादा रहें, या सांस लेने में दिक्कत, तेज दर्द, तेज बुखार, भ्रम, बेहोशी, अधिक रक्तस्राव या कोई अन्य गंभीर चेतावनी हो, तो तुरंत डॉक्टर को दिखाएं या नज़दीकी अस्पताल जाएं।";
+const disclaimerEnglish = "This is AI-generated guidance for educational/reference use only, not a diagnosis. Items marked (Rx) require a licensed doctor's prescription — never self-medicate antibiotics, steroids, or chronic disease drugs.";
+const disclaimerHindi = "यह AI द्वारा बनाई गई जानकारी केवल शैक्षिक/संदर्भ उपयोग के लिए है, यह कोई निदान नहीं है। (Rx) चिह्नित दवाओं के लिए लाइसेंस प्राप्त डॉक्टर का पर्चा आवश्यक है — एंटीबायोटिक्स, स्टेरॉयड या पुरानी बीमारी की दवाएं खुद से न लें।";
+const safetyEnglish = "If symptoms are severe, last more than 2–3 days, or include difficulty breathing, SpO2 < 94%, severe pain, lower-right abdominal pain (possible appendicitis), high fever, confusion (e.g., heat stroke), fainting (e.g., hypoglycemia), heavy bleeding (e.g., dengue), or any other red-flag symptom, call 108 or 112 immediately (India) or go to the nearest hospital.";
+const safetyHindi = "अगर लक्षण गंभीर हों, 2–3 दिनों से ज़्यादा रहें, या सांस लेने में दिक्कत, SpO2 < 94%, तेज दर्द, पेट के निचले दाएं हिस्से में दर्द (संभावित अपेंडिसाइटिस), तेज बुखार, भ्रम (जैसे हीट स्ट्रोक), बेहोशी (जैसे लो शुगर), अधिक रक्तस्राव (जैसे डेंगू) या कोई अन्य गंभीर चेतावनी हो, तो तुरंत भारत में 108 या 112 पर कॉल करें या नज़दीकी अस्पताल जाएं।";
 
 const chatPrompt = `You are a careful general health information assistant for families in India.
 
@@ -40,7 +45,9 @@ Rules:
 - Always clearly advise immediate medical care for severe symptoms, symptoms lasting more than 2–3 days, difficulty breathing, severe pain, high fever, confusion, fainting, heavy bleeding, or any other red-flag symptom.
 - Never diagnose, prescribe, or imply that the user should delay urgent care.
 - Do not include a disclaimer or repeat the final emergency rule; the server adds both consistently.
-- Keep both answers aligned in meaning and useful for a non-medical reader.`;
+- Keep both answers aligned in meaning and useful for a non-medical reader.
+
+${RAG_SAFETY_SYSTEM_RULES}`;
 
 function cleanJsonText(value: string): string {
   const fenced = value.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
@@ -119,9 +126,23 @@ router.post("/chat", async (req, res) => {
   console.log(`[chat] Request started. Active fallback tiers: [${tiers.map((t) => t.id).join(", ")}]`);
 
   try {
+    const ragResults = await retrieveDiseaseContext(parsed.data.message, 4);
+    const ragContext = buildRagContextBlock(ragResults);
+    if (ragResults.length > 0) {
+      console.log(
+        `[chat] RAG retrieved ${ragResults.length} match(es): [${ragResults
+          .map((r) => `#${r.document.metadata.disease_id} ${r.document.metadata.disease_name}`)
+          .join(", ")}]`,
+      );
+    }
+
+    const userPrompt = ragContext
+      ? `${ragContext}\n\nUser concern:\n${parsed.data.message}`
+      : `User concern:\n${parsed.data.message}`;
+
     const chainResult = await executeFallbackChain(tiers, {
       systemPrompt: chatPrompt,
-      originalUserPrompt: `User concern:\n${parsed.data.message}`,
+      originalUserPrompt: userPrompt,
       onTierLog: (log: TierLogEntry) => {
         // Backend console logging only - never logs user input or keys
         console.log(
@@ -177,8 +198,8 @@ router.post("/chat", async (req, res) => {
 
     res.json(
       ChatHealthResponse.parse({
-        answerEnglish: `${appendSafetyIfMissing(answerEnglish, safetyEnglish, /difficulty breathing|see a doctor immediately|more than 2.?3 days/i)}\n\n${disclaimerEnglish}`,
-        answerHindi: `${appendSafetyIfMissing(answerHindi, safetyHindi, /सांस लेने|तुरंत डॉक्टर|2.?3 दिनों/i)}\n\n${disclaimerHindi}`,
+        answerEnglish: `${appendSafetyIfMissing(answerEnglish, safetyEnglish, /\b(?:108|112)\b/)}\n\n${disclaimerEnglish}`,
+        answerHindi: `${appendSafetyIfMissing(answerHindi, safetyHindi, /\b(?:108|112)\b/)}\n\n${disclaimerHindi}`,
         disclaimerEnglish,
         disclaimerHindi,
       }),
