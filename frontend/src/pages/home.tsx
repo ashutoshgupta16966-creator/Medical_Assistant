@@ -1,8 +1,10 @@
-import { AlertCircle, BellRing, CalendarDays, CheckCircle2, CircleHelp, Clock3, Info, Mic2, RefreshCcw, ShieldCheck, Sparkles, TriangleAlert, UserRound, Volume2, VolumeX, X } from 'lucide-react';
+import { AlertCircle, BellRing, CalendarDays, CheckCircle2, CircleHelp, Clock3, Info, Mic2, RefreshCcw, ShieldCheck, Sparkles, TriangleAlert, UserRound, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScanAnalysis } from '@workspace/api-client-react';
 import { useAnalyzeScan } from '@workspace/api-client-react';
+import { HighlightedSpeechText, ReadAloudButton } from '@/components/read-aloud';
 import { ScanUploader, type SelectedImage } from '@/components/scan-uploader';
+import { useReadAloud, type SpeechRange, type SpeechSegmentInput } from '@/hooks/use-read-aloud';
 import { detectReminderFrequency, getNextReminderTimes, type ReminderFrequency } from '@/lib/reminders';
 
 export interface ScanRecord {
@@ -46,15 +48,25 @@ function expiryLabelHindi(status: ScanAnalysis['expiryStatus']) {
   return 'समाप्ति की जानकारी उपलब्ध नहीं';
 }
 
-function ResultValue({ value, testId }: { value: string; testId?: string }) {
+function ResultValue({
+  value,
+  activeRange,
+  testId,
+}: {
+  value: string;
+  activeRange: SpeechRange | null;
+  testId?: string;
+}) {
   const isUnavailable = /^(not available|not clearly visible|expiry unknown)/i.test(value.trim());
   return (
     <p className="text-sm leading-relaxed text-[#314b49]" data-testid={testId}>
       {isUnavailable ? (
         <span className="inline-flex rounded-full border border-[#d5e2df] bg-[#f2f7f5] px-2.5 py-1 text-xs font-bold text-[#5b716d]">
-          {value}
+          <HighlightedSpeechText as="span" text={value} activeRange={activeRange} />
         </span>
-      ) : value}
+      ) : (
+        <HighlightedSpeechText as="span" text={value} activeRange={activeRange} />
+      )}
     </p>
   );
 }
@@ -163,32 +175,12 @@ async function createShareImage(analysis: ScanAnalysis, image: SelectedImage, la
   });
 }
 
-function ResultCard({
-  analysis,
-  image,
-  speechLanguage,
-  isSpeaking,
-  onLanguageChange,
-  onReadAloud,
-  familyMember,
-  onFamilyMemberChange,
-}: {
-  analysis: ScanAnalysis;
-  image: SelectedImage;
-  speechLanguage: SpeechLanguage;
-  isSpeaking: boolean;
-  onLanguageChange: (language: SpeechLanguage) => void;
-  onReadAloud: () => void;
-  familyMember: string;
-  onFamilyMemberChange: (value: string) => void;
-}) {
-  const expiry = statusMeta(analysis.expiryStatus);
-  const ExpiryIcon = expiry.Icon;
-  const confidence = Math.round(Math.max(0, Math.min(1, analysis.confidence || 0)) * 100);
-  const isUnknown = analysis.category === 'unknown';
+const SCAN_RESULT_SPEECH_ID = 'scan-result';
+
+function buildResultCopy(analysis: ScanAnalysis, speechLanguage: SpeechLanguage, isSpeaking: boolean) {
   const isHindi = speechLanguage === 'hi-IN';
-  const content = isHindi
-    ? {
+  if (isHindi) {
+    return {
       category: analysis.category === 'lab_report' ? 'लैब रिपोर्ट' : analysis.category === 'medicine' ? 'दवा' : 'जांच आवश्यक',
       name: analysis.nameHindi || 'नाम स्पष्ट नहीं है',
       confidence: 'विश्वास',
@@ -203,32 +195,82 @@ function ResultCard({
       expiryCheck: 'समाप्ति जांच',
       expiryDate: 'समाप्ति तिथि',
       expiryGuidance: 'समाप्ति की जानकारी पैकेजिंग पर दी गई तारीख से जांची जानी चाहिए।',
+      expiryText: analysis.expiryLabelHindi || expiryLabelHindi(analysis.expiryStatus),
       disclaimer: disclaimerHindi,
       readAloud: isSpeaking ? 'रोकें' : 'सुनें',
       unknownTitle: 'इस तस्वीर को और करीब से देखना होगा।',
       unknownBody: 'लेबल या रिपोर्ट की जानकारी पूरी तरह दिखाई देने वाली, साफ और करीब से ली गई तस्वीर आजमाएं।',
-    }
-    : {
-      category: analysis.category === 'lab_report' ? 'Lab report' : analysis.category === 'medicine' ? 'Medicine' : 'Needs review',
-      name: analysis.nameEnglish || 'We could not identify this yet',
-      confidence: 'confidence',
-      treats: analysis.treatsEnglish || 'Not available',
-      treatsLabel: 'What it helps with',
-      usageLabel: 'How to use',
-      usage: analysis.usage || 'Not available',
-      dosageLabel: 'Dosage',
-      dosage: analysis.dosage || 'Not available — ask a professional',
-      notes: analysis.notes.length ? analysis.notes : ['No important notes available.'],
-      notesLabel: 'Important notes',
-      expiryCheck: 'Expiry check',
-      expiryDate: 'Expiry date',
-      expiryGuidance: 'Expiry guidance is based on the date visible in the image and should be confirmed on the packaging.',
-      disclaimer: disclaimerEnglish,
-      readAloud: isSpeaking ? 'Stop' : 'Read aloud',
-      unknownTitle: 'This image needs a closer look.',
-      unknownBody: 'Try a brighter, closer photo with the label or report values fully visible.',
     };
-  const DisplayIcon = isSpeaking ? Volume2 : VolumeX;
+  }
+  const expiry = statusMeta(analysis.expiryStatus);
+  return {
+    category: analysis.category === 'lab_report' ? 'Lab report' : analysis.category === 'medicine' ? 'Medicine' : 'Needs review',
+    name: analysis.nameEnglish || 'We could not identify this yet',
+    confidence: 'confidence',
+    treats: analysis.treatsEnglish || 'Not available',
+    treatsLabel: 'What it helps with',
+    usageLabel: 'How to use',
+    usage: analysis.usage || 'Not available',
+    dosageLabel: 'Dosage',
+    dosage: analysis.dosage || 'Not available — ask a professional',
+    notes: analysis.notes.length ? analysis.notes : ['No important notes available.'],
+    notesLabel: 'Important notes',
+    expiryCheck: 'Expiry check',
+    expiryDate: 'Expiry date',
+    expiryGuidance: 'Expiry guidance is based on the date visible in the image and should be confirmed on the packaging.',
+    expiryText: expiry.label,
+    disclaimer: disclaimerEnglish,
+    readAloud: isSpeaking ? 'Stop' : 'Read aloud',
+    unknownTitle: 'This image needs a closer look.',
+    unknownBody: 'Try a brighter, closer photo with the label or report values fully visible.',
+  };
+}
+
+function buildResultSpeechSegments(analysis: ScanAnalysis, speechLanguage: SpeechLanguage): SpeechSegmentInput[] {
+  const content = buildResultCopy(analysis, speechLanguage, false);
+  if (analysis.category === 'unknown') {
+    return [
+      { key: 'name', text: content.name },
+      { key: 'unknown-title', text: content.unknownTitle },
+      { key: 'unknown-body', text: content.unknownBody },
+    ];
+  }
+  return [
+    { key: 'name', text: content.name },
+    { key: 'treats', text: content.treats },
+    { key: 'usage', text: content.usage },
+    { key: 'dosage', text: content.dosage },
+    ...content.notes.slice(0, 3).map((note, index) => ({ key: `note-${index}`, text: note })),
+    { key: 'expiry', text: content.expiryText },
+  ];
+}
+
+function ResultCard({
+  analysis,
+  image,
+  speechLanguage,
+  isSpeaking,
+  getSegmentRange,
+  onLanguageChange,
+  onReadAloud,
+  familyMember,
+  onFamilyMemberChange,
+}: {
+  analysis: ScanAnalysis;
+  image: SelectedImage;
+  speechLanguage: SpeechLanguage;
+  isSpeaking: boolean;
+  getSegmentRange: (segmentKey: string) => SpeechRange | null;
+  onLanguageChange: (language: SpeechLanguage) => void;
+  onReadAloud: () => void;
+  familyMember: string;
+  onFamilyMemberChange: (value: string) => void;
+}) {
+  const expiry = statusMeta(analysis.expiryStatus);
+  const ExpiryIcon = expiry.Icon;
+  const confidence = Math.round(Math.max(0, Math.min(1, analysis.confidence || 0)) * 100);
+  const isUnknown = analysis.category === 'unknown';
+  const content = buildResultCopy(analysis, speechLanguage, isSpeaking);
 
   return (
     <section className="rise-in surface-shadow overflow-hidden rounded-[24px] border border-[#D2E8E4] border-t-4 border-t-[#0D9488] border-l-4 border-l-[#0D9488] bg-white dark:border-[#1F4248] dark:border-t-[#2DD4BF] dark:border-l-[#2DD4BF] dark:bg-[#102A2E]" data-testid="card-analysis-result" data-print-result>
@@ -243,13 +285,20 @@ function ResultCard({
                  <span className="rounded-full bg-[#dff3eb] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[.12em] text-[#0F766E] dark:bg-[#134E4A] dark:text-[#5EEAD4]">{content.category}</span>
                 {confidence > 0 && <span className="text-[11px] font-medium text-[#5B7D78] dark:text-[#A6C8CC]">{confidence}% {content.confidence}</span>}
               </div>
-               <h2 className="font-display break-words text-[24px] font-extrabold leading-tight tracking-[-.045em] text-[#113A36] dark:text-[#ECF9F9]" data-testid="text-analysis-name">{content.name}</h2>
+               <h2 className="font-display break-words text-[24px] font-extrabold leading-tight tracking-[-.045em] text-[#113A36] dark:text-[#ECF9F9]" data-testid="text-analysis-name">
+                 <HighlightedSpeechText as="span" text={content.name} activeRange={getSegmentRange('name')} />
+               </h2>
             </div>
           </div>
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-2" data-print-hide>
-             <button type="button" onClick={onReadAloud} className={`focus-ring flex min-h-10 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${isSpeaking ? 'border-indigo-400 bg-indigo-50 text-indigo-700 dark:border-indigo-400/60 dark:bg-indigo-950/50 dark:text-indigo-200' : 'border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100 dark:border-teal-600/60 dark:bg-[#13353A] dark:text-teal-200 dark:hover:bg-[#18444A]'}`} aria-pressed={isSpeaking} aria-label={isSpeaking ? 'Stop read aloud' : 'Read aloud'} data-state={isSpeaking ? 'on' : 'off'} data-testid="button-read-aloud">
-              <DisplayIcon size={15} /> {content.readAloud}
-            </button>
+            <ReadAloudButton
+              isSpeaking={isSpeaking}
+              onClick={onReadAloud}
+              variant="pill"
+              label={content.readAloud}
+              ariaLabel={isSpeaking ? 'Stop read aloud' : 'Read aloud'}
+              testId="button-read-aloud"
+            />
             <div className="flex items-center rounded-xl border border-[#CBE2E6] bg-[#F2F9F8] p-1 dark:border-[#1F4248] dark:bg-[#09191C]" role="group" aria-label="Read aloud language">
                <button type="button" onClick={() => onLanguageChange('en-IN')} className={`focus-ring rounded-lg px-2.5 py-1.5 text-[10px] font-extrabold transition-all ${speechLanguage === 'en-IN' ? 'bg-gradient-to-r from-[#0D9488] to-[#06B6D4] text-white shadow-sm' : 'text-[#476870] hover:text-[#0D9488] dark:text-[#9EC2C7] dark:hover:text-white'}`} aria-pressed={speechLanguage === 'en-IN'} aria-label="Read aloud in English" data-state={speechLanguage === 'en-IN' ? 'on' : 'off'} data-testid="button-language-english">EN</button>
                <button type="button" onClick={() => onLanguageChange('hi-IN')} className={`focus-ring rounded-lg px-2.5 py-1.5 text-[10px] font-extrabold transition-all ${speechLanguage === 'hi-IN' ? 'bg-gradient-to-r from-[#0D9488] to-[#06B6D4] text-white shadow-sm' : 'text-[#476870] hover:text-[#0D9488] dark:text-[#9EC2C7] dark:hover:text-white'}`} aria-pressed={speechLanguage === 'hi-IN'} aria-label="Read aloud in Hindi" data-state={speechLanguage === 'hi-IN' ? 'on' : 'off'} data-testid="button-language-hindi">हिंदी</button>
@@ -262,7 +311,10 @@ function ResultCard({
         <div className="p-5 sm:p-7">
           <div className="flex gap-3 rounded-2xl border border-[#ecdcb8] bg-[#fffaf0] p-4 text-sm text-[#806b3a] dark:border-[#524424] dark:bg-[#221c10] dark:text-[#e5ca79]">
             <AlertCircle size={19} className="mt-0.5 shrink-0" />
-             <div><p className="font-bold">{content.unknownTitle}</p><p className="mt-1 leading-relaxed">{content.unknownBody}</p></div>
+            <div>
+              <HighlightedSpeechText text={content.unknownTitle} activeRange={getSegmentRange('unknown-title')} className="font-bold" />
+              <HighlightedSpeechText text={content.unknownBody} activeRange={getSegmentRange('unknown-body')} className="mt-1 leading-relaxed" />
+            </div>
           </div>
         </div>
       ) : (
@@ -271,22 +323,27 @@ function ResultCard({
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="rounded-xl border-l-2 border-[#57b396] bg-[#f8fcfa] px-4 py-3 dark:border-[#2e7d69] dark:bg-[#132420]">
                 <p className="mb-2 text-[10px] font-extrabold uppercase tracking-[.16em] text-[#277f6b] dark:text-[#4ed2af]">{content.treatsLabel}</p>
-                <p className="font-display text-[16px] font-bold leading-snug text-[#244f47] dark:text-[#d6f6ed]" data-testid="text-analysis-treats">{content.treats}</p>
+                <HighlightedSpeechText
+                  text={content.treats}
+                  activeRange={getSegmentRange('treats')}
+                  className="font-display text-[16px] font-bold leading-snug text-[#244f47] dark:text-[#d6f6ed]"
+                  testId="text-analysis-treats"
+                />
               </div>
               <div className="rounded-xl border-l-2 border-[#78b7ca] bg-[#f2f9fc] px-4 py-3 dark:border-[#397486] dark:bg-[#12222b]">
                 <p className="mb-2 text-[10px] font-extrabold uppercase tracking-[.16em] text-[#397e91] dark:text-[#5bc1dc]">{content.usageLabel}</p>
-                <ResultValue value={content.usage} testId="text-analysis-usage" />
+                <ResultValue value={content.usage} activeRange={getSegmentRange('usage')} testId="text-analysis-usage" />
               </div>
             </div>
             <div className="grid gap-5 border-t border-[#edf2ef] pt-5 dark:border-[#273740] sm:grid-cols-2">
               <div className="rounded-xl border-l-2 border-[#d6b34f] bg-[#fffbf2] px-4 py-3 dark:border-[#8c732f] dark:bg-[#241e10]">
                 <p className="mb-2 text-[10px] font-extrabold uppercase tracking-[.16em] text-[#987325] dark:text-[#e2ba58]">{content.dosageLabel}</p>
-                <ResultValue value={content.dosage} testId="text-analysis-dosage" />
+                <ResultValue value={content.dosage} activeRange={getSegmentRange('dosage')} testId="text-analysis-dosage" />
               </div>
               {content.notes.length > 0 && (
                 <div className="rounded-xl border-l-2 border-[#b8a3c8] bg-[#fbf8fd] px-4 py-3 dark:border-[#725985] dark:bg-[#201728]">
                   <p className="mb-2 text-[10px] font-extrabold uppercase tracking-[.16em] text-[#76618c] dark:text-[#c1a0e0]">{content.notesLabel}</p>
-                  <ul className="space-y-1.5 text-sm leading-relaxed text-[#443b4d] dark:text-[#ecdcf9]">{content.notes.slice(0, 3).map((note, index) => <li key={`${note}-${index}`} className="flex gap-2"><span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-[#8e76a5] dark:bg-[#9f7fc2]" />{note}</li>)}</ul>
+                  <ul className="space-y-1.5 text-sm leading-relaxed text-[#443b4d] dark:text-[#ecdcf9]">{content.notes.slice(0, 3).map((note, index) => <li key={`${note}-${index}`} className="flex gap-2"><span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-[#8e76a5] dark:bg-[#9f7fc2]" /><HighlightedSpeechText as="span" text={note} activeRange={getSegmentRange(`note-${index}`)} /></li>)}</ul>
                 </div>
               )}
             </div>
@@ -294,7 +351,7 @@ function ResultCard({
           <aside className="border-t border-[#e6efeb] bg-[#fbfdfc] p-5 dark:border-[#273740] dark:bg-[#162025] md:border-l md:border-t-0 sm:p-7">
             <p className="mb-3 text-[10px] font-extrabold uppercase tracking-[.16em] text-[#674b52] dark:text-[#d49ba6]">{content.expiryCheck}</p>
             <div className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold ${expiry.className}`} data-testid="status-expiry">
-              <ExpiryIcon size={16} /> {isHindi ? (analysis.expiryLabelHindi || expiryLabelHindi(analysis.expiryStatus)) : expiry.label}
+              <ExpiryIcon size={16} /> <HighlightedSpeechText as="span" text={content.expiryText} activeRange={getSegmentRange('expiry')} />
             </div>
             <div className="mt-5 flex items-start gap-2 text-sm text-[#55746c] dark:text-[#9cb2b9]">
               <CalendarDays size={16} className="mt-0.5 shrink-0 text-[#8d626c] dark:text-[#bfa1a8]" />
@@ -346,7 +403,8 @@ export function Home({ history, onAddHistory, onUpdateHistory }: HomeProps) {
   const [analysis, setAnalysis] = useState<ScanAnalysis | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [speechLanguage, setSpeechLanguage] = useState<SpeechLanguage>('en-IN');
-  const [isSpeaking, setIsSpeaking] = useState(false);
+  const readAloudController = useReadAloud();
+  const isSpeaking = readAloudController.activeId === SCAN_RESULT_SPEECH_ID;
   const [shareError, setShareError] = useState('');
   const [familyMember, setFamilyMember] = useState('Myself');
   const [reminderFrequency, setReminderFrequency] = useState<ReminderFrequency | null>(null);
@@ -370,8 +428,8 @@ export function Home({ history, onAddHistory, onUpdateHistory }: HomeProps) {
     analyze.mutate({ data: { imageData: image.dataUrl, mimeType: image.mimeType } }, {
       onSuccess: (result) => {
         clearReminderTimeouts();
+        readAloudController.stop();
         setAnalysis(result);
-        setIsSpeaking(false);
         setShareError('');
         setFamilyMember('Myself');
         setReminderFrequency(result.category === 'medicine' ? detectReminderFrequency(result) : null);
@@ -386,34 +444,17 @@ export function Home({ history, onAddHistory, onUpdateHistory }: HomeProps) {
   };
 
   const readAloud = () => {
-    if (!analysis || !('speechSynthesis' in window)) return;
-    if (isSpeaking) {
-      window.speechSynthesis.cancel();
-      setIsSpeaking(false);
-      return;
-    }
-    const isHindi = speechLanguage === 'hi-IN';
-    const text = isHindi
-      ? `${analysis.nameHindi || 'स्कैन का परिणाम'}। ${analysis.treatsHindi || 'जानकारी उपलब्ध नहीं है'}। ${analysis.usageHindi || ''}। ${analysis.dosageHindi || ''}। ${analysis.notesHindi.join(' ')}। ${analysis.expiryLabelHindi || ''}।`
-      : `${analysis.nameEnglish || 'Scan result'}. ${analysis.treatsEnglish || ''}. ${analysis.usage || ''}. ${analysis.dosage || ''}. ${analysis.notes.join(' ')}. ${analysis.expiryLabel || ''}.`;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = speechLanguage;
-    const matchingVoice = window.speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith(speechLanguage.slice(0, 2).toLowerCase()));
-    if (matchingVoice) utterance.voice = matchingVoice;
-    utterance.onstart = () => setIsSpeaking(true);
-    utterance.onend = () => setIsSpeaking(false);
-    utterance.onerror = () => setIsSpeaking(false);
-    setIsSpeaking(true);
-    window.speechSynthesis.speak(utterance);
+    if (!analysis) return;
+    readAloudController.toggleSpeak({
+      id: SCAN_RESULT_SPEECH_ID,
+      lang: speechLanguage,
+      segments: buildResultSpeechSegments(analysis, speechLanguage),
+    });
   };
 
   const changeLanguage = (language: SpeechLanguage) => {
     if (language === speechLanguage) return;
-    if (isSpeaking && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      setIsSpeaking(false);
-    }
+    readAloudController.stop();
     setSpeechLanguage(language);
   };
 
@@ -473,13 +514,12 @@ export function Home({ history, onAddHistory, onUpdateHistory }: HomeProps) {
   };
 
   const reset = () => {
-    if (isSpeaking && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+    readAloudController.stop();
     clearReminderTimeouts();
     setImage(null);
     setAnalysis(null);
     setErrorMessage('');
     setShareError('');
-    setIsSpeaking(false);
     setReminderFrequency(null);
     setReminderStatus('idle');
     setFamilyMember('Myself');
@@ -510,7 +550,7 @@ export function Home({ history, onAddHistory, onUpdateHistory }: HomeProps) {
            <button type="button" onClick={analyzeImage} className="focus-ring rounded-lg p-1.5 text-[#9d4f45] hover:bg-[#fbe3df]" aria-label="Retry analysis" data-testid="button-retry-analysis"><RefreshCcw size={16} /></button>
         </div>
       )}
-       {analysis && image && <ResultCard analysis={analysis} image={image} speechLanguage={speechLanguage} isSpeaking={isSpeaking} onLanguageChange={changeLanguage} onReadAloud={readAloud} familyMember={familyMember} onFamilyMemberChange={changeFamilyMember} />}
+       {analysis && image && <ResultCard analysis={analysis} image={image} speechLanguage={speechLanguage} isSpeaking={isSpeaking} getSegmentRange={(segmentKey) => readAloudController.getSegmentRange(SCAN_RESULT_SPEECH_ID, segmentKey)} onLanguageChange={changeLanguage} onReadAloud={readAloud} familyMember={familyMember} onFamilyMemberChange={changeFamilyMember} />}
       {analysis && image && reminderFrequency && (
         <section className="rise-in mt-4 flex flex-col gap-3 rounded-2xl border border-[#D2E8E4] border-l-4 border-l-[#0D9488] bg-white p-4 shadow-xs dark:border-[#1F4248] dark:border-l-[#2DD4BF] dark:bg-[#102A2E] sm:flex-row sm:items-center sm:justify-between" data-testid="card-medicine-reminder" data-print-hide>
           <div className="flex items-start gap-3">

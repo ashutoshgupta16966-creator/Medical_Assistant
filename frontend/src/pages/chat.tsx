@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useChatHealth } from '@workspace/api-client-react';
-import { AlertCircle, HeartPulse, RotateCcw, Send, ShieldCheck, Stethoscope, Volume2, VolumeX, X } from 'lucide-react';
+import { AlertCircle, HeartPulse, RotateCcw, Send, ShieldCheck, Stethoscope, X } from 'lucide-react';
+import { HighlightedSpeechText, ReadAloudButton } from '@/components/read-aloud';
+import { useReadAloud, type SpeechRange } from '@/hooks/use-read-aloud';
 
 export type ChatLanguage = 'en' | 'hi';
 
@@ -86,6 +88,31 @@ const copy = {
   },
 } as const;
 
+const DUPLICATE_DISCLAIMER_PATTERNS: readonly RegExp[] = [
+  /If symptoms are severe,\s*last more than 2[–-]3 days,\s*or include difficulty breathing,\s*SpO2\s*<\s*94%,\s*severe pain,\s*lower-right abdominal pain\s*\(possible appendicitis\),\s*high fever,\s*confusion\s*\(e\.g\.,\s*heat stroke\),\s*fainting\s*\(e\.g\.,\s*hypoglycemia\),\s*heavy bleeding\s*\(e\.g\.,\s*dengue\),\s*or any other red-flag symptom,\s*call 108 or 112 immediately\s*\(India\)\s*or go to the nearest hospital\.?/gi,
+  /This is AI-generated guidance for educational\/reference use only,\s*not a diagnosis\.\s*Items marked \(Rx\) require a licensed doctor['’]s prescription\s*[—–-]\s*never self-medicate antibiotics,\s*steroids,\s*or chronic disease drugs\.?/gi,
+  /अगर लक्षण गंभीर हों,\s*2[–-]3 दिनों से ज़्यादा रहें,\s*या सांस लेने में दिक्कत,\s*SpO2\s*<\s*94%,\s*तेज दर्द,\s*पेट के निचले दाएं हिस्से में दर्द\s*\(संभावित अपेंडिसाइटिस\),\s*तेज बुखार,\s*भ्रम\s*\(जैसे हीट स्ट्रोक\),\s*बेहोशी\s*\(जैसे लो शुगर\),\s*अधिक रक्तस्राव\s*\(जैसे डेंगू\)\s*या कोई अन्य गंभीर चेतावनी हो,\s*तो तुरंत भारत में 108 या 112 पर कॉल करें या नज़दीकी अस्पताल जाएं[।.]?/g,
+  /यह AI द्वारा बनाई गई जानकारी केवल शैक्षिक\/संदर्भ उपयोग के लिए है,\s*यह कोई निदान नहीं है[।.]\s*\(Rx\) चिह्नित दवाओं के लिए लाइसेंस प्राप्त डॉक्टर का पर्चा आवश्यक है\s*[—–-]\s*एंटीबायोटिक्स,\s*स्टेरॉयड या पुरानी बीमारी की दवाएं खुद से न लें[।.]?/g,
+];
+
+function stripDuplicateDisclaimers(text: string): string {
+  let cleaned = text;
+  for (const pattern of DUPLICATE_DISCLAIMER_PATTERNS) {
+    cleaned = cleaned.replace(pattern, '');
+  }
+  return cleaned
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function getDisplayMessageText(message: ChatMessage, language: ChatLanguage): string {
+  if (message.role === 'user') return message.message;
+  const raw = (language === 'hi' ? message.messageHindi : message.messageEnglish) || message.message;
+  const cleaned = stripDuplicateDisclaimers(raw);
+  return cleaned || raw.trim();
+}
+
 function createMessageId(role: ChatMessage['role']) {
   return `${role}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -104,22 +131,25 @@ function MessageBubble({
   message,
   language,
   isSpeaking,
+  activeRange,
   onReadAloud,
 }: {
   message: ChatMessage;
   language: ChatLanguage;
   isSpeaking: boolean;
+  activeRange: SpeechRange | null;
   onReadAloud: () => void;
 }) {
   const isUser = message.role === 'user';
   const strings = copy[language];
   const time = formatTime(message.createdAt, language);
+  const displayText = getDisplayMessageText(message, language);
 
   return (
     <article
       className={`flex gap-3 ${isUser ? 'justify-end' : 'justify-start'}`}
       data-testid={`message-${message.role}-${message.id}`}
-      aria-label={`${isUser ? strings.you : strings.assistant}: ${message.message}`}
+      aria-label={`${isUser ? strings.you : strings.assistant}: ${displayText}`}
     >
       {!isUser && (
         <div className="mt-1 flex flex-col items-center gap-1.5 shrink-0">
@@ -129,25 +159,14 @@ function MessageBubble({
           >
             <Stethoscope className="size-[18px]" strokeWidth={1.8} />
           </div>
-          <button
-            type="button"
+          <ReadAloudButton
+            isSpeaking={isSpeaking}
             onClick={onReadAloud}
-            className={`focus-ring inline-flex size-8 items-center justify-center rounded-full border transition-colors ${
-              isSpeaking
-                ? 'border-red-200 bg-red-50 text-red-600 hover:bg-red-100 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400 dark:hover:bg-red-900/40'
-                : 'border-blue-200 bg-blue-50/70 text-blue-600 hover:bg-blue-100/80 dark:border-blue-900/50 dark:bg-blue-950/40 dark:text-blue-400 dark:hover:bg-blue-900/40'
-            }`}
-            aria-label={isSpeaking ? 'Stop reading this response' : 'Read this response aloud'}
-            aria-pressed={isSpeaking}
+            variant="icon"
+            ariaLabel={isSpeaking ? 'Stop reading this response' : 'Read this response aloud'}
             title={isSpeaking ? 'Stop reading' : 'Read aloud'}
-            data-testid={`button-read-message-${message.id}`}
-          >
-            {isSpeaking ? (
-              <VolumeX className="size-4" aria-hidden="true" />
-            ) : (
-              <Volume2 className="size-4" aria-hidden="true" />
-            )}
-          </button>
+            testId={`button-read-message-${message.id}`}
+          />
         </div>
       )}
       <div className={`max-w-[min(680px,86%)] ${isUser ? 'items-end' : 'items-start'} flex flex-col`}>
@@ -159,7 +178,15 @@ function MessageBubble({
           }`}
           data-testid={`text-message-${message.id}`}
         >
-          <p className="whitespace-pre-wrap">{isUser ? message.message : (language === 'hi' ? message.messageHindi : message.messageEnglish) || message.message}</p>
+          {isUser ? (
+            <p className="whitespace-pre-wrap">{displayText}</p>
+          ) : (
+            <HighlightedSpeechText
+              text={displayText}
+              activeRange={activeRange}
+              className="whitespace-pre-wrap"
+            />
+          )}
         </div>
         <div
           className={`mt-1.5 px-1 text-[0.69rem] font-medium uppercase tracking-[0.12em] text-[hsl(var(--muted-foreground))] ${
@@ -180,7 +207,7 @@ export function Chat({ messages, onAddMessage, language, onLanguageChange, onCle
   const [validationMessage, setValidationMessage] = useState('');
   const [pendingQuestion, setPendingQuestion] = useState('');
   const [failedQuestion, setFailedQuestion] = useState('');
-  const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
+  const readAloud = useReadAloud();
   const conversationVersionRef = useRef(0);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -197,36 +224,25 @@ export function Chat({ messages, onAddMessage, language, onLanguageChange, onCle
     bottomRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
   }, [messages.length, isSending]);
 
-  useEffect(() => () => {
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-  }, []);
-
   const readMessageAloud = (message: ChatMessage) => {
-    if (!('speechSynthesis' in window)) return;
-    if (speakingMessageId === message.id) {
-      window.speechSynthesis.cancel();
-      setSpeakingMessageId(null);
-      return;
-    }
+    const text = getDisplayMessageText(message, language);
+    readAloud.toggleSpeak({
+      id: message.id,
+      text,
+      lang: language === 'hi' ? 'hi-IN' : 'en-IN',
+    });
+  };
 
-    const text = (language === 'hi' ? message.messageHindi : message.messageEnglish) || message.message;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    const speechLanguage = language === 'hi' ? 'hi-IN' : 'en-IN';
-    utterance.lang = speechLanguage;
-    const matchingVoice = window.speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith(language));
-    if (matchingVoice) utterance.voice = matchingVoice;
-    utterance.onstart = () => setSpeakingMessageId(message.id);
-    utterance.onend = () => setSpeakingMessageId((current) => current === message.id ? null : current);
-    utterance.onerror = () => setSpeakingMessageId((current) => current === message.id ? null : current);
-    setSpeakingMessageId(message.id);
-    window.speechSynthesis.speak(utterance);
+  const handleLanguageChange = (nextLanguage: ChatLanguage) => {
+    if (nextLanguage !== language) {
+      readAloud.stop();
+    }
+    onLanguageChange(nextLanguage);
   };
 
   const clearChat = () => {
     conversationVersionRef.current += 1;
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    setSpeakingMessageId(null);
+    readAloud.stop();
     setDraft('');
     setValidationMessage('');
     setPendingQuestion('');
@@ -342,7 +358,7 @@ export function Chat({ messages, onAddMessage, language, onLanguageChange, onCle
                   aria-pressed={language === 'en'}
                   aria-label="Use English"
                   data-testid="button-language-en"
-                  onClick={() => onLanguageChange('en')}
+                  onClick={() => handleLanguageChange('en')}
                 >
                   {strings.english}
                 </button>
@@ -356,7 +372,7 @@ export function Chat({ messages, onAddMessage, language, onLanguageChange, onCle
                   aria-pressed={language === 'hi'}
                   aria-label="हिन्दी में उत्तर पाएं"
                   data-testid="button-language-hi"
-                  onClick={() => onLanguageChange('hi')}
+                  onClick={() => handleLanguageChange('hi')}
                 >
                   {strings.hindi}
                 </button>
@@ -400,7 +416,8 @@ export function Chat({ messages, onAddMessage, language, onLanguageChange, onCle
                     key={message.id}
                     message={message}
                     language={language}
-                    isSpeaking={speakingMessageId === message.id}
+                    isSpeaking={readAloud.activeId === message.id}
+                    activeRange={readAloud.getSegmentRange(message.id)}
                     onReadAloud={() => readMessageAloud(message)}
                   />
                 ))}

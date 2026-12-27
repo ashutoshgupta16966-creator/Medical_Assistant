@@ -7,7 +7,7 @@ export type CustomFetchOptions = RequestInit & {
 // Must be longer than the backend worst case so the UI never cuts the
 // connection while the backend is still trying fallback models.
 //
-// Backend worst case  =  4 tiers × 15 s per model  =  60 s
+// Backend worst case  =  4 tiers × 10 s per model  =  40 s
 // Cold-start penalty  =  up to 50 s (Render free tier sleep)
 // This timeout        =  180 s (3 minutes) — safely above the worst case.
 // ---------------------------------------------------------------------------

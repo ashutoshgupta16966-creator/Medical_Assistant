@@ -129,32 +129,32 @@ describe('Header icon buttons with labels and Dark mode toggle', () => {
     expect(avatarContainer).toHaveClass('items-center');
     expect(avatarContainer?.querySelector('svg.lucide-stethoscope')).toBeInTheDocument();
 
-    // 4. Default / Idle state: blue play icon styling
+    // 4. Default / Idle state: shared teal play icon styling
     expect(speakerBtn).toHaveAttribute('aria-pressed', 'false');
-    expect(speakerBtn.className).toContain('text-blue-600');
-    expect(speakerBtn.className).toContain('dark:text-blue-400');
+    expect(speakerBtn.className).toContain('text-teal-800');
+    expect(speakerBtn.className).toContain('dark:text-[#5EEAD4]');
     expect(speakerBtn.querySelector('svg.lucide-volume-2')).toBeInTheDocument();
 
-    // 5. Click to read aloud -> plays speech and switches to red mute icon styling
+    // 5. Click to read aloud -> plays speech and switches to amber active mute icon styling
     await user.click(speakerBtn);
     expect(speech.speak).toHaveBeenCalled();
     expect(speakerBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(speakerBtn.className).toContain('text-red-600');
-    expect(speakerBtn.className).toContain('dark:text-red-400');
+    expect(speakerBtn.className).toContain('bg-[#FACC15]');
+    expect(speakerBtn.className).toContain('text-[#0F172A]');
     expect(speakerBtn.querySelector('svg.lucide-volume-x')).toBeInTheDocument();
 
-    // 6. Click again to stop -> stops speech and switches back to blue icon
+    // 6. Click again to stop -> stops speech and switches back to teal icon
     await user.click(speakerBtn);
     expect(speech.cancel).toHaveBeenCalled();
     expect(speakerBtn).toHaveAttribute('aria-pressed', 'false');
-    expect(speakerBtn.className).toContain('text-blue-600');
+    expect(speakerBtn.className).toContain('text-teal-800');
 
     // 7. Verify in Dark Mode
     document.documentElement.classList.add('dark');
     expect(document.documentElement).toHaveClass('dark');
     // Button still has dark mode classes
-    expect(speakerBtn.className).toContain('dark:border-blue-900/50');
-    expect(speakerBtn.className).toContain('dark:text-blue-400');
+    expect(speakerBtn.className).toContain('dark:border-teal-500/50');
+    expect(speakerBtn.className).toContain('dark:text-[#5EEAD4]');
   });
 });
 

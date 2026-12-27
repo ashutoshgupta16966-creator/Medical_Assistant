@@ -27,10 +27,10 @@ export interface ModelTier {
  * 4. Fallback 3 (anthropic): claude-haiku-5-5      — latest stable, fastest Claude Haiku backup
  */
 export const AI_FALLBACK_CONFIG = {
-  /** Strict maximum timeout per model attempt (15 seconds). */
-  timeoutMs: 15_000,
+  /** Strict maximum timeout per model attempt (10 seconds). */
+  timeoutMs: 10_000,
   /** Maximum idle time between stream chunks before aborting (capped at timeoutMs). */
-  stallTimeoutMs: 15_000,
+  stallTimeoutMs: 10_000,
   /** Default interleaved model IDs. */
   defaultModels: {
     geminiPrimary: "gemini-3.8-flash",
@@ -78,10 +78,10 @@ export const DEFAULT_FALLBACK_TIERS: readonly ModelTier[] = [
 
 export const FALLBACK_TIERS = DEFAULT_FALLBACK_TIERS;
 
-/** Per-call strict timeout for each model attempt (15 seconds). */
+/** Per-call strict timeout for each model attempt (10 seconds). */
 export const MODEL_TIMEOUT_MS = AI_FALLBACK_CONFIG.timeoutMs;
 
-/** Stall timeout: abort if no new chunk arrives within this window (15 seconds). */
+/** Stall timeout: abort if no new chunk arrives within this window (10 seconds). */
 export const STALL_TIMEOUT_MS = AI_FALLBACK_CONFIG.stallTimeoutMs;
 
 /**
@@ -942,9 +942,16 @@ export async function generateWithFallback(
   input: GenerateWithFallbackInput,
 ): Promise<FallbackChainResult> {
   const tiers = input.tiers ?? resolveFallbackTiers();
+  const timeoutMs = input.timeoutMs ?? AI_FALLBACK_CONFIG.timeoutMs;
   const onTierLog =
     input.onTierLog ??
     ((log: TierLogEntry) => {
+      if (log.result === "timeout") {
+        console.warn(
+          `[Chat] Tier ${log.model} timed out after ${timeoutMs}ms — switching to next tier`,
+        );
+        return;
+      }
       console.log(
         `[ai-fallback] Model: ${log.model} (${log.provider}) | ` +
           `Result: ${log.result}${log.errorCode !== undefined ? ` [${log.errorCode}]` : ""} | ` +
@@ -959,7 +966,7 @@ export async function generateWithFallback(
     originalUserPrompt: input.originalUserPrompt,
     messages: input.messages,
     imagePayload: input.imagePayload,
-    timeoutMs: input.timeoutMs,
+    timeoutMs,
     onTierLog,
   });
 }

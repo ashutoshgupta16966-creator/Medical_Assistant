@@ -27,7 +27,7 @@
 
 ### **Backend & API**
 - **Server**: Node.js / Express API Server (`api-server`)
-- **AI Models**: Interleaved Google Gemini & Anthropic Claude fallback chain (`gemini-3.8-flash` → `claude-sonnet-5-6` → `gemini-3.5-flash-lite` → `claude-haiku-5-5`, 15 s timeout per model)
+- **AI Models**: Interleaved Google Gemini & Anthropic Claude fallback chain (`gemini-3.8-flash` → `claude-sonnet-5-6` → `gemini-3.5-flash-lite` → `claude-haiku-5-5`, 10 s timeout per model)
 - **API Specs**: API Client with Zod validation (`api-client-react`)
 
 ---

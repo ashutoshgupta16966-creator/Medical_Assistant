@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { ChatHealthBody, ChatHealthResponse } from "@workspace/api-zod";
 import {
   FALLBACK_TIERS,
+  MODEL_TIMEOUT_MS,
   resolveFallbackTiers,
   generateWithFallback,
   type TierLogEntry,
@@ -15,7 +16,7 @@ import {
 const router: IRouter = Router();
 
 // ---------------------------------------------------------------------------
-// Interleaved multi-provider fallback chain (Gemini <-> Claude, 15s timeout):
+// Interleaved multi-provider fallback chain (Gemini <-> Claude, 10s timeout):
 // 1. gemini-3.8-flash      (Primary - GEMINI_PRO_MODEL)
 // 2. claude-sonnet-5-6     (Fallback 1 - CLAUDE_SONNET_MODEL)
 // 3. gemini-3.5-flash-lite (Fallback 2 - GEMINI_FLASH_MODEL)
@@ -25,10 +26,28 @@ const router: IRouter = Router();
 // ---------------------------------------------------------------------------
 export const ROUTE_FALLBACK_TIERS = FALLBACK_TIERS;
 
+// Returned as API metadata fields only; never appended into answerEnglish/answerHindi
+// because the Health Chat UI already shows the persistent "Safety first:" banner.
 const disclaimerEnglish = "This is AI-generated guidance for educational/reference use only, not a diagnosis. Items marked (Rx) require a licensed doctor's prescription — never self-medicate antibiotics, steroids, or chronic disease drugs.";
 const disclaimerHindi = "यह AI द्वारा बनाई गई जानकारी केवल शैक्षिक/संदर्भ उपयोग के लिए है, यह कोई निदान नहीं है। (Rx) चिह्नित दवाओं के लिए लाइसेंस प्राप्त डॉक्टर का पर्चा आवश्यक है — एंटीबायोटिक्स, स्टेरॉयड या पुरानी बीमारी की दवाएं खुद से न लें।";
-const safetyEnglish = "If symptoms are severe, last more than 2–3 days, or include difficulty breathing, SpO2 < 94%, severe pain, lower-right abdominal pain (possible appendicitis), high fever, confusion (e.g., heat stroke), fainting (e.g., hypoglycemia), heavy bleeding (e.g., dengue), or any other red-flag symptom, call 108 or 112 immediately (India) or go to the nearest hospital.";
-const safetyHindi = "अगर लक्षण गंभीर हों, 2–3 दिनों से ज़्यादा रहें, या सांस लेने में दिक्कत, SpO2 < 94%, तेज दर्द, पेट के निचले दाएं हिस्से में दर्द (संभावित अपेंडिसाइटिस), तेज बुखार, भ्रम (जैसे हीट स्ट्रोक), बेहोशी (जैसे लो शुगर), अधिक रक्तस्राव (जैसे डेंगू) या कोई अन्य गंभीर चेतावनी हो, तो तुरंत भारत में 108 या 112 पर कॉल करें या नज़दीकी अस्पताल जाएं।";
+
+const DUPLICATE_DISCLAIMER_PATTERNS: readonly RegExp[] = [
+  /If symptoms are severe,\s*last more than 2[–-]3 days,\s*or include difficulty breathing,\s*SpO2\s*<\s*94%,\s*severe pain,\s*lower-right abdominal pain\s*\(possible appendicitis\),\s*high fever,\s*confusion\s*\(e\.g\.,\s*heat stroke\),\s*fainting\s*\(e\.g\.,\s*hypoglycemia\),\s*heavy bleeding\s*\(e\.g\.,\s*dengue\),\s*or any other red-flag symptom,\s*call 108 or 112 immediately\s*\(India\)\s*or go to the nearest hospital\.?/gi,
+  /This is AI-generated guidance for educational\/reference use only,\s*not a diagnosis\.\s*Items marked \(Rx\) require a licensed doctor['’]s prescription\s*[—–-]\s*never self-medicate antibiotics,\s*steroids,\s*or chronic disease drugs\.?/gi,
+  /अगर लक्षण गंभीर हों,\s*2[–-]3 दिनों से ज़्यादा रहें,\s*या सांस लेने में दिक्कत,\s*SpO2\s*<\s*94%,\s*तेज दर्द,\s*पेट के निचले दाएं हिस्से में दर्द\s*\(संभावित अपेंडिसाइटिस\),\s*तेज बुखार,\s*भ्रम\s*\(जैसे हीट स्ट्रोक\),\s*बेहोशी\s*\(जैसे लो शुगर\),\s*अधिक रक्तस्राव\s*\(जैसे डेंगू\)\s*या कोई अन्य गंभीर चेतावनी हो,\s*तो तुरंत भारत में 108 या 112 पर कॉल करें या नज़दीकी अस्पताल जाएं[।.]?/g,
+  /यह AI द्वारा बनाई गई जानकारी केवल शैक्षिक\/संदर्भ उपयोग के लिए है,\s*यह कोई निदान नहीं है[।.]\s*\(Rx\) चिह्नित दवाओं के लिए लाइसेंस प्राप्त डॉक्टर का पर्चा आवश्यक है\s*[—–-]\s*एंटीबायोटिक्स,\s*स्टेरॉयड या पुरानी बीमारी की दवाएं खुद से न लें[।.]?/g,
+];
+
+function stripDuplicateDisclaimers(text: string): string {
+  let cleaned = text;
+  for (const pattern of DUPLICATE_DISCLAIMER_PATTERNS) {
+    cleaned = cleaned.replace(pattern, "");
+  }
+  return cleaned
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
 
 const chatPrompt = `You are a careful general health information assistant for families in India.
 
@@ -41,10 +60,10 @@ The user will describe any health concern in plain language. Return ONLY valid J
 Rules:
 - Explain likely common, non-diagnostic causes when appropriate, using cautious wording such as "can be caused by".
 - Give practical home-care, rest, hydration, food, and monitoring advice for mild common symptoms.
-- You may mention over-the-counter medicine categories, such as a fever reducer like paracetamol for mild fever, but do not give specific dosing instructions and do not assume a medicine is safe for this person.
-- Always clearly advise immediate medical care for severe symptoms, symptoms lasting more than 2–3 days, difficulty breathing, severe pain, high fever, confusion, fainting, heavy bleeding, or any other red-flag symptom.
+- You may mention over-the-counter (OTC) medicine categories, such as a fever reducer like paracetamol for mild fever, and keep inline (OTC) or (Rx) prescription notes where helpful, but do not give specific dosing instructions and do not assume a medicine is safe for this person.
 - Never diagnose, prescribe, or imply that the user should delay urgent care.
-- Do not include a disclaimer or repeat the final emergency rule; the server adds both consistently.
+- Do NOT append a generic disclaimer paragraph (such as "This is AI-generated guidance for educational/reference use only...") or a generic closing emergency paragraph (such as "If symptoms are severe, last more than 2–3 days... call 108 or 112 immediately...") because the app UI already displays a permanent "Safety first:" banner below the chat box.
+- Only mention specific urgent care advice inline if the user's particular symptoms represent a genuine red flag.
 - Keep both answers aligned in meaning and useful for a non-medical reader.
 
 ${RAG_SAFETY_SYSTEM_RULES}`;
@@ -55,10 +74,6 @@ function cleanJsonText(value: string): string {
   const start = candidate.indexOf("{");
   const end = candidate.lastIndexOf("}");
   return start >= 0 && end > start ? candidate.slice(start, end + 1) : candidate;
-}
-
-function appendSafetyIfMissing(answer: string, safety: string, markers: RegExp): string {
-  return markers.test(answer) ? answer : `${answer}\n\n${safety}`;
 }
 
 /**
@@ -146,6 +161,15 @@ router.post("/chat", async (req, res) => {
       originalUserPrompt: userPrompt,
       onTierLog: (log: TierLogEntry) => {
         // Backend console logging only - never logs user input or keys
+        if (log.result === "timeout") {
+          console.warn(
+            `[Chat] Tier ${log.model} timed out after ${MODEL_TIMEOUT_MS}ms — switching to next tier`,
+          );
+        } else if (log.result === "stalled") {
+          console.warn(
+            `[Chat] Tier ${log.model} timed out after ${MODEL_TIMEOUT_MS}ms (stalled) — switching to next tier`,
+          );
+        }
         console.log(
           `[chat] Tier: ${log.model} (${log.provider}) | ` +
             `Start: ${log.startIso} | End: ${log.endIso} | Latency: ${log.latencyMs}ms | ` +
@@ -195,8 +219,8 @@ router.post("/chat", async (req, res) => {
       req.log.error({ tiers: tiers.map((t) => t.id) }, "All AI chat tiers failed with empty text");
       res.json(
         ChatHealthResponse.parse({
-          answerEnglish: `We couldn't reach our health assistant right now. Please try again in a moment.\n\n${safetyEnglish}\n\n${disclaimerEnglish}`,
-          answerHindi: `अभी हमारा स्वास्थ्य सहायक उपलब्ध नहीं है। कृपया थोड़ी देर बाद पुनः प्रयास करें।\n\n${safetyHindi}\n\n${disclaimerHindi}`,
+          answerEnglish: "We couldn't reach our health assistant right now. Please try again in a moment.",
+          answerHindi: "अभी हमारा स्वास्थ्य सहायक उपलब्ध नहीं है। कृपया थोड़ी देर बाद पुनः प्रयास करें।",
           disclaimerEnglish,
           disclaimerHindi,
         }),
@@ -205,11 +229,13 @@ router.post("/chat", async (req, res) => {
     }
 
     const { answerEnglish, answerHindi } = parseChatAnswers(chainResult.text);
+    const cleanedEnglish = stripDuplicateDisclaimers(answerEnglish);
+    const cleanedHindi = stripDuplicateDisclaimers(answerHindi);
 
     res.json(
       ChatHealthResponse.parse({
-        answerEnglish: `${appendSafetyIfMissing(answerEnglish, safetyEnglish, /\b(?:108|112)\b/)}\n\n${disclaimerEnglish}`,
-        answerHindi: `${appendSafetyIfMissing(answerHindi, safetyHindi, /\b(?:108|112)\b/)}\n\n${disclaimerHindi}`,
+        answerEnglish: cleanedEnglish || "We couldn't reach our health assistant right now. Please try again in a moment.",
+        answerHindi: cleanedHindi || "अभी हमारा स्वास्थ्य सहायक उपलब्ध नहीं है। कृपया थोड़ी देर बाद पुनः प्रयास करें।",
         disclaimerEnglish,
         disclaimerHindi,
       }),

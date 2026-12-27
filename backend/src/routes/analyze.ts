@@ -3,6 +3,7 @@ import { AnalyzeScanBody, AnalyzeScanResponse } from "@workspace/api-zod";
 import sharp from "sharp";
 import {
   FALLBACK_TIERS,
+  MODEL_TIMEOUT_MS,
   resolveFallbackTiers,
   generateWithFallback,
   type TierLogEntry,
@@ -11,7 +12,7 @@ import {
 const router: IRouter = Router();
 
 // ---------------------------------------------------------------------------
-// Interleaved multi-provider fallback chain (Gemini <-> Claude, 15s timeout):
+// Interleaved multi-provider fallback chain (Gemini <-> Claude, 10s timeout):
 // 1. gemini-3.8-flash      (Primary - GEMINI_PRO_MODEL)
 // 2. claude-sonnet-5-6     (Fallback 1 - CLAUDE_SONNET_MODEL)
 // 3. gemini-3.5-flash-lite (Fallback 2 - GEMINI_FLASH_MODEL)
@@ -453,6 +454,15 @@ router.post("/analyze", async (req, res) => {
       },
       onTierLog: (log: TierLogEntry) => {
         // Backend console logging only - never logs user input, patient data, or keys
+        if (log.result === "timeout") {
+          console.warn(
+            `[Analyze] Tier ${log.model} timed out after ${MODEL_TIMEOUT_MS}ms — switching to next tier`,
+          );
+        } else if (log.result === "stalled") {
+          console.warn(
+            `[Analyze] Tier ${log.model} timed out after ${MODEL_TIMEOUT_MS}ms (stalled) — switching to next tier`,
+          );
+        }
         console.log(
           `[analyze] Tier: ${log.model} (${log.provider}) | ` +
             `Start: ${log.startIso} | End: ${log.endIso} | Latency: ${log.latencyMs}ms | ` +
