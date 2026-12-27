@@ -4,7 +4,7 @@ import type { ScanAnalysis } from '@workspace/api-client-react';
 import { useAnalyzeScan } from '@workspace/api-client-react';
 import { HighlightedSpeechText, ReadAloudButton } from '@/components/read-aloud';
 import { ScanUploader, type SelectedImage } from '@/components/scan-uploader';
-import { useReadAloud, type SpeechRange, type SpeechSegmentInput } from '@/hooks/use-read-aloud';
+import { useReadAloud, type AutoScrollGuard, type SpeechRange, type SpeechSegmentInput } from '@/hooks/use-read-aloud';
 import { detectReminderFrequency, getNextReminderTimes, type ReminderFrequency } from '@/lib/reminders';
 
 export interface ScanRecord {
@@ -51,10 +51,12 @@ function expiryLabelHindi(status: ScanAnalysis['expiryStatus']) {
 function ResultValue({
   value,
   activeRange,
+  autoScrollGuard,
   testId,
 }: {
   value: string;
   activeRange: SpeechRange | null;
+  autoScrollGuard?: AutoScrollGuard;
   testId?: string;
 }) {
   const isUnavailable = /^(not available|not clearly visible|expiry unknown)/i.test(value.trim());
@@ -62,10 +64,10 @@ function ResultValue({
     <p className="text-sm leading-relaxed text-[#314b49]" data-testid={testId}>
       {isUnavailable ? (
         <span className="inline-flex rounded-full border border-[#d5e2df] bg-[#f2f7f5] px-2.5 py-1 text-xs font-bold text-[#5b716d]">
-          <HighlightedSpeechText as="span" text={value} activeRange={activeRange} />
+          <HighlightedSpeechText as="span" text={value} activeRange={activeRange} autoScrollGuard={autoScrollGuard} />
         </span>
       ) : (
-        <HighlightedSpeechText as="span" text={value} activeRange={activeRange} />
+        <HighlightedSpeechText as="span" text={value} activeRange={activeRange} autoScrollGuard={autoScrollGuard} />
       )}
     </p>
   );
@@ -250,7 +252,9 @@ function ResultCard({
   image,
   speechLanguage,
   isSpeaking,
+  isLoading,
   getSegmentRange,
+  autoScrollGuard,
   onLanguageChange,
   onReadAloud,
   familyMember,
@@ -260,7 +264,9 @@ function ResultCard({
   image: SelectedImage;
   speechLanguage: SpeechLanguage;
   isSpeaking: boolean;
+  isLoading: boolean;
   getSegmentRange: (segmentKey: string) => SpeechRange | null;
+  autoScrollGuard: AutoScrollGuard;
   onLanguageChange: (language: SpeechLanguage) => void;
   onReadAloud: () => void;
   familyMember: string;
@@ -286,13 +292,14 @@ function ResultCard({
                 {confidence > 0 && <span className="text-[11px] font-medium text-[#5B7D78] dark:text-[#A6C8CC]">{confidence}% {content.confidence}</span>}
               </div>
                <h2 className="font-display break-words text-[24px] font-extrabold leading-tight tracking-[-.045em] text-[#113A36] dark:text-[#ECF9F9]" data-testid="text-analysis-name">
-                 <HighlightedSpeechText as="span" text={content.name} activeRange={getSegmentRange('name')} />
+                 <HighlightedSpeechText as="span" text={content.name} activeRange={getSegmentRange('name')} autoScrollGuard={autoScrollGuard} />
                </h2>
             </div>
           </div>
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-2" data-print-hide>
             <ReadAloudButton
               isSpeaking={isSpeaking}
+              isLoading={isLoading}
               onClick={onReadAloud}
               variant="pill"
               label={content.readAloud}
@@ -312,8 +319,8 @@ function ResultCard({
           <div className="flex gap-3 rounded-2xl border border-[#ecdcb8] bg-[#fffaf0] p-4 text-sm text-[#806b3a] dark:border-[#524424] dark:bg-[#221c10] dark:text-[#e5ca79]">
             <AlertCircle size={19} className="mt-0.5 shrink-0" />
             <div>
-              <HighlightedSpeechText text={content.unknownTitle} activeRange={getSegmentRange('unknown-title')} className="font-bold" />
-              <HighlightedSpeechText text={content.unknownBody} activeRange={getSegmentRange('unknown-body')} className="mt-1 leading-relaxed" />
+              <HighlightedSpeechText text={content.unknownTitle} activeRange={getSegmentRange('unknown-title')} autoScrollGuard={autoScrollGuard} className="font-bold" />
+              <HighlightedSpeechText text={content.unknownBody} activeRange={getSegmentRange('unknown-body')} autoScrollGuard={autoScrollGuard} className="mt-1 leading-relaxed" />
             </div>
           </div>
         </div>
@@ -326,24 +333,25 @@ function ResultCard({
                 <HighlightedSpeechText
                   text={content.treats}
                   activeRange={getSegmentRange('treats')}
+                  autoScrollGuard={autoScrollGuard}
                   className="font-display text-[16px] font-bold leading-snug text-[#244f47] dark:text-[#d6f6ed]"
                   testId="text-analysis-treats"
                 />
               </div>
               <div className="rounded-xl border-l-2 border-[#78b7ca] bg-[#f2f9fc] px-4 py-3 dark:border-[#397486] dark:bg-[#12222b]">
                 <p className="mb-2 text-[10px] font-extrabold uppercase tracking-[.16em] text-[#397e91] dark:text-[#5bc1dc]">{content.usageLabel}</p>
-                <ResultValue value={content.usage} activeRange={getSegmentRange('usage')} testId="text-analysis-usage" />
+                <ResultValue value={content.usage} activeRange={getSegmentRange('usage')} autoScrollGuard={autoScrollGuard} testId="text-analysis-usage" />
               </div>
             </div>
             <div className="grid gap-5 border-t border-[#edf2ef] pt-5 dark:border-[#273740] sm:grid-cols-2">
               <div className="rounded-xl border-l-2 border-[#d6b34f] bg-[#fffbf2] px-4 py-3 dark:border-[#8c732f] dark:bg-[#241e10]">
                 <p className="mb-2 text-[10px] font-extrabold uppercase tracking-[.16em] text-[#987325] dark:text-[#e2ba58]">{content.dosageLabel}</p>
-                <ResultValue value={content.dosage} activeRange={getSegmentRange('dosage')} testId="text-analysis-dosage" />
+                <ResultValue value={content.dosage} activeRange={getSegmentRange('dosage')} autoScrollGuard={autoScrollGuard} testId="text-analysis-dosage" />
               </div>
               {content.notes.length > 0 && (
                 <div className="rounded-xl border-l-2 border-[#b8a3c8] bg-[#fbf8fd] px-4 py-3 dark:border-[#725985] dark:bg-[#201728]">
                   <p className="mb-2 text-[10px] font-extrabold uppercase tracking-[.16em] text-[#76618c] dark:text-[#c1a0e0]">{content.notesLabel}</p>
-                  <ul className="space-y-1.5 text-sm leading-relaxed text-[#443b4d] dark:text-[#ecdcf9]">{content.notes.slice(0, 3).map((note, index) => <li key={`${note}-${index}`} className="flex gap-2"><span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-[#8e76a5] dark:bg-[#9f7fc2]" /><HighlightedSpeechText as="span" text={note} activeRange={getSegmentRange(`note-${index}`)} /></li>)}</ul>
+                  <ul className="space-y-1.5 text-sm leading-relaxed text-[#443b4d] dark:text-[#ecdcf9]">{content.notes.slice(0, 3).map((note, index) => <li key={`${note}-${index}`} className="flex gap-2"><span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-[#8e76a5] dark:bg-[#9f7fc2]" /><HighlightedSpeechText as="span" text={note} activeRange={getSegmentRange(`note-${index}`)} autoScrollGuard={autoScrollGuard} /></li>)}</ul>
                 </div>
               )}
             </div>
@@ -351,7 +359,7 @@ function ResultCard({
           <aside className="border-t border-[#e6efeb] bg-[#fbfdfc] p-5 dark:border-[#273740] dark:bg-[#162025] md:border-l md:border-t-0 sm:p-7">
             <p className="mb-3 text-[10px] font-extrabold uppercase tracking-[.16em] text-[#674b52] dark:text-[#d49ba6]">{content.expiryCheck}</p>
             <div className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold ${expiry.className}`} data-testid="status-expiry">
-              <ExpiryIcon size={16} /> <HighlightedSpeechText as="span" text={content.expiryText} activeRange={getSegmentRange('expiry')} />
+              <ExpiryIcon size={16} /> <HighlightedSpeechText as="span" text={content.expiryText} activeRange={getSegmentRange('expiry')} autoScrollGuard={autoScrollGuard} />
             </div>
             <div className="mt-5 flex items-start gap-2 text-sm text-[#55746c] dark:text-[#9cb2b9]">
               <CalendarDays size={16} className="mt-0.5 shrink-0 text-[#8d626c] dark:text-[#bfa1a8]" />
@@ -550,7 +558,7 @@ export function Home({ history, onAddHistory, onUpdateHistory }: HomeProps) {
            <button type="button" onClick={analyzeImage} className="focus-ring rounded-lg p-1.5 text-[#9d4f45] hover:bg-[#fbe3df]" aria-label="Retry analysis" data-testid="button-retry-analysis"><RefreshCcw size={16} /></button>
         </div>
       )}
-       {analysis && image && <ResultCard analysis={analysis} image={image} speechLanguage={speechLanguage} isSpeaking={isSpeaking} getSegmentRange={(segmentKey) => readAloudController.getSegmentRange(SCAN_RESULT_SPEECH_ID, segmentKey)} onLanguageChange={changeLanguage} onReadAloud={readAloud} familyMember={familyMember} onFamilyMemberChange={changeFamilyMember} />}
+       {analysis && image && <ResultCard analysis={analysis} image={image} speechLanguage={speechLanguage} isSpeaking={isSpeaking} isLoading={isSpeaking && readAloudController.isLoading} getSegmentRange={(segmentKey) => readAloudController.getSegmentRange(SCAN_RESULT_SPEECH_ID, segmentKey)} autoScrollGuard={readAloudController.autoScrollGuard} onLanguageChange={changeLanguage} onReadAloud={readAloud} familyMember={familyMember} onFamilyMemberChange={changeFamilyMember} />}
       {analysis && image && reminderFrequency && (
         <section className="rise-in mt-4 flex flex-col gap-3 rounded-2xl border border-[#D2E8E4] border-l-4 border-l-[#0D9488] bg-white p-4 shadow-xs dark:border-[#1F4248] dark:border-l-[#2DD4BF] dark:bg-[#102A2E] sm:flex-row sm:items-center sm:justify-between" data-testid="card-medicine-reminder" data-print-hide>
           <div className="flex items-start gap-3">

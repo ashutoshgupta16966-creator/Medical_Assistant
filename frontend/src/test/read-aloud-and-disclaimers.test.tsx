@@ -2,7 +2,11 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ScanAnalysis } from '@workspace/api-client-react';
-import { selectMaleVoice } from '@/hooks/use-read-aloud';
+import {
+  buildWeightedWordEndRatios,
+  getWeightedTokenIndex,
+  selectMaleVoice,
+} from '@/hooks/use-read-aloud';
 import { Chat, type ChatMessage } from '@/pages/chat';
 import { Home } from '@/pages/home';
 
@@ -25,6 +29,7 @@ class MockUtterance {
   onend: (() => void) | undefined;
   onerror: (() => void) | undefined;
   onpause: (() => void) | undefined;
+  onresume: (() => void) | undefined;
   onboundary: ((event: SpeechSynthesisEvent) => void) | undefined;
   constructor(public text: string) {}
 }
@@ -88,6 +93,18 @@ describe('duplicate disclaimer stripping & shared male-voice highlighting TTS', 
     expect(hiChoice.voice?.name).toBe('Microsoft Madhur Online (Natural) - Hindi (India)');
   });
 
+  it('maps audio progress to words weighted by character length rather than equal duration', () => {
+    const tokens = [
+      { start: 0, end: 2, text: 'Hi' },
+      { start: 3, end: 18, text: 'supercalifragil' },
+    ];
+    const ratios = buildWeightedWordEndRatios(tokens);
+    // Short word "Hi" (2/17 ≈ 0.118) finishes far earlier than 50% of the audio.
+    expect(getWeightedTokenIndex(ratios, 0.08, 1.0)).toBe(0);
+    expect(getWeightedTokenIndex(ratios, 0.25, 1.0)).toBe(1);
+    expect(getWeightedTokenIndex(ratios, 0.9, 1.0)).toBe(1);
+  });
+
   it('strips both duplicate disclaimer paragraphs on chat display while keeping (OTC)/(Rx) and Safety first banner', () => {
     const redundantMsg: ChatMessage = {
       id: 'assist-strip-1',
@@ -121,8 +138,8 @@ describe('duplicate disclaimer stripping & shared male-voice highlighting TTS', 
     expect(hiBubble).not.toHaveTextContent('शैक्षिक/संदर्भ उपयोग');
   });
 
-  it('highlights words via onboundary with male voice in Health Chat and clears on end/stop/switch', async () => {
-    const user = userEvent.setup();
+  it('keeps text unhighlighted while buffering before onstart, then highlights via onboundary and clears on end/switch', async () => {
+    vi.useFakeTimers();
     const messages: ChatMessage[] = [
       {
         id: 'm1',
@@ -140,36 +157,56 @@ describe('duplicate disclaimer stripping & shared male-voice highlighting TTS', 
 
     render(<Chat messages={messages} onAddMessage={vi.fn()} language="en" onLanguageChange={vi.fn()} />);
 
-    await user.click(screen.getByTestId('button-read-message-m1'));
-    expect(spoken).toHaveLength(1);
+    const btn1 = screen.getByTestId('button-read-message-m1');
+    await act(async () => {
+      btn1.click();
+    });
+
+    // Bug 1 check: No highlight on tap, even if buffering takes > 1 second.
+    expect(btn1).toHaveAttribute('data-loading', 'true');
+    expect(document.querySelector('mark[data-tts-active="true"]')).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(document.querySelector('mark[data-tts-active="true"]')).toBeNull();
+
+    // Playback actually starts -> loading clears and word 0 highlights.
+    act(() => {
+      spoken[0].onstart?.();
+    });
+    expect(btn1).toHaveAttribute('data-loading', 'false');
     expect(spoken[0].voice?.name).toBe('Microsoft Ravi - English (India)');
     expect(spoken[0].pitch).toBe(1.0);
+    expect(document.querySelector('mark[data-tts-active="true"]')).toHaveTextContent('Drink');
 
     act(() => {
       spoken[0].onboundary?.({ name: 'word', charIndex: 6 } as SpeechSynthesisEvent);
     });
-    const highlight = document.querySelector('mark[data-tts-active="true"]');
-    expect(highlight).toHaveTextContent('warm');
+    expect(document.querySelector('mark[data-tts-active="true"]')).toHaveTextContent('warm');
 
-    // Switching to another message moves highlight and cancels the first utterance
-    await user.click(screen.getByTestId('button-read-message-m2'));
+    // Switching to another message cancels the first and clears its highlight immediately.
+    await act(async () => {
+      screen.getByTestId('button-read-message-m2').click();
+    });
     expect(speechMock.cancel).toHaveBeenCalled();
     expect(spoken).toHaveLength(2);
     expect(screen.getByTestId('text-message-m1').querySelector('mark[data-tts-active="true"]')).toBeNull();
+    expect(screen.getByTestId('text-message-m2').querySelector('mark[data-tts-active="true"]')).toBeNull();
 
     act(() => {
+      spoken[1].onstart?.();
       spoken[1].onboundary?.({ name: 'word', charIndex: 13 } as SpeechSynthesisEvent);
     });
     expect(screen.getByTestId('text-message-m2').querySelector('mark[data-tts-active="true"]')).toHaveTextContent('temperature');
 
-    // Clearing on utterance end
+    // Clearing immediately on utterance end
     act(() => {
       spoken[1].onend?.();
     });
     expect(document.querySelector('mark[data-tts-active="true"]')).toBeNull();
   });
 
-  it('uses the same male-voice live highlight on the Home Screen scan result', async () => {
+  it('uses the same loading-safe male-voice highlight on Home Screen and freezes on pause', async () => {
     const analysis = {
       category: 'medicine',
       nameEnglish: 'Paracetamol',
@@ -201,23 +238,31 @@ describe('duplicate disclaimer stripping & shared male-voice highlighting TTS', 
     expect(spoken).toHaveLength(1);
     expect(spoken[0].voice?.name).toBe('Microsoft Ravi - English (India)');
     expect(screen.getByTestId('button-read-aloud')).toHaveClass('bg-[#FACC15]');
+    expect(screen.getByTestId('button-read-aloud')).toHaveAttribute('data-loading', 'true');
+    // Unhighlighted until onstart fires.
+    expect(document.querySelector('mark[data-tts-active="true"]')).toBeNull();
 
     const treatsOffset = spoken[0].text.indexOf('Fever');
     expect(treatsOffset).toBeGreaterThan(0);
     act(() => {
+      spoken[0].onstart?.();
       spoken[0].onboundary?.({ name: 'word', charIndex: treatsOffset } as SpeechSynthesisEvent);
     });
     expect(screen.getByTestId('text-analysis-treats').querySelector('mark[data-tts-active="true"]')).toHaveTextContent('Fever');
 
-    // Pause clears highlight immediately
+    // Pause freezes the highlight instead of clearing or advancing.
     act(() => {
       spoken[0].onpause?.();
     });
+    expect(screen.getByTestId('text-analysis-treats').querySelector('mark[data-tts-active="true"]')).toHaveTextContent('Fever');
+
+    // Stop clears highlight immediately.
+    await user.click(screen.getByTestId('button-read-aloud'));
     expect(document.querySelector('mark[data-tts-active="true"]')).toBeNull();
     expect(screen.getByTestId('button-read-aloud')).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('falls back to smooth timing-based highlighting when onboundary never fires', async () => {
+  it('starts fallback timer only after onstart, pauses on onpause, resumes on onresume, and clears on error', async () => {
     vi.useFakeTimers();
     const msg: ChatMessage = {
       id: 'mobile-1',
@@ -230,17 +275,112 @@ describe('duplicate disclaimer stripping & shared male-voice highlighting TTS', 
     await act(async () => {
       screen.getByTestId('button-read-message-mobile-1').click();
     });
+    // Still buffering before onstart -> no highlight.
     act(() => {
-      spoken[0].onstart?.();
-      vi.advanceTimersByTime(650);
-    });
-    const highlight = document.querySelector('mark[data-tts-active="true"]');
-    expect(highlight).not.toBeNull();
-    expect(highlight?.textContent).not.toBe('Rest');
-
-    act(() => {
-      screen.getByTestId('button-read-message-mobile-1').click();
+      vi.advanceTimersByTime(1000);
     });
     expect(document.querySelector('mark[data-tts-active="true"]')).toBeNull();
+
+    // onstart fires -> highlight begins on first word and fallback advances after 380ms.
+    act(() => {
+      spoken[0].onstart?.();
+    });
+    expect(document.querySelector('mark[data-tts-active="true"]')).toHaveTextContent('Rest');
+    act(() => {
+      vi.advanceTimersByTime(450);
+    });
+    expect(document.querySelector('mark[data-tts-active="true"]')?.textContent).toBe('now');
+
+    // Pause freezes the fallback timer on 'now'.
+    act(() => {
+      spoken[0].onpause?.();
+      vi.advanceTimersByTime(1000);
+    });
+    expect(document.querySelector('mark[data-tts-active="true"]')?.textContent).toBe('now');
+
+    // Resume advances to 'please.'.
+    act(() => {
+      spoken[0].onresume?.();
+    });
+    expect(document.querySelector('mark[data-tts-active="true"]')?.textContent).toBe('please.');
+
+    // Error clears highlight immediately.
+    act(() => {
+      spoken[0].onerror?.();
+    });
+    expect(document.querySelector('mark[data-tts-active="true"]')).toBeNull();
+  });
+
+  it('stops auto-scrolling immediately once the user scrolls manually and resets on new playback', async () => {
+    const scrollIntoViewMock = vi.fn();
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    const originalGetBcr = Element.prototype.getBoundingClientRect;
+
+    Element.prototype.scrollIntoView = scrollIntoViewMock;
+    Element.prototype.getBoundingClientRect = function () {
+      const isMark = this.getAttribute?.('data-tts-active') === 'true';
+      const word = this.textContent || '';
+      // Put word "line2" strictly below a 800px viewport to trigger scroll if allowed.
+      const top = isMark && word === 'line2' ? 1200 : isMark && word === 'line3' ? 1400 : 100;
+      return {
+        top,
+        bottom: top + 20,
+        left: 0,
+        right: 100,
+        width: 100,
+        height: 20,
+        x: 0,
+        y: top,
+        toJSON: () => {},
+      } as DOMRect;
+    };
+
+    try {
+      const msg: ChatMessage = {
+        id: 'scroll-1',
+        role: 'assistant',
+        message: 'line1 line2 line3',
+        createdAt: new Date().toISOString(),
+      };
+      render(<Chat messages={[msg]} onAddMessage={vi.fn()} language="en" onLanguageChange={vi.fn()} />);
+
+      await act(async () => {
+        screen.getByTestId('button-read-message-scroll-1').click();
+      });
+      act(() => {
+        spoken[0].onstart?.();
+      });
+      scrollIntoViewMock.mockClear();
+
+      // Same visible line -> no scroll hijacking.
+      act(() => {
+        spoken[0].onboundary?.({ name: 'word', charIndex: 0 } as SpeechSynthesisEvent);
+      });
+      expect(scrollIntoViewMock).not.toHaveBeenCalled();
+
+      // User scrolls manually with wheel -> auto-scroll must stop permanently for this playback.
+      act(() => {
+        window.dispatchEvent(new Event('wheel'));
+        spoken[0].onboundary?.({ name: 'word', charIndex: 6 } as SpeechSynthesisEvent); // line2 (off-screen)
+        spoken[0].onboundary?.({ name: 'word', charIndex: 12 } as SpeechSynthesisEvent); // line3 (off-screen)
+      });
+      expect(scrollIntoViewMock).not.toHaveBeenCalled();
+
+      // Brand-new playback resets userHasScrolled so strictly off-screen line change can gently scroll once.
+      await act(async () => {
+        screen.getByTestId('button-read-message-scroll-1').click(); // stop
+      });
+      await act(async () => {
+        screen.getByTestId('button-read-message-scroll-1').click(); // start new playback
+      });
+      act(() => {
+        spoken[1].onstart?.();
+        spoken[1].onboundary?.({ name: 'word', charIndex: 6 } as SpeechSynthesisEvent); // line2
+      });
+      expect(scrollIntoViewMock).toHaveBeenCalledTimes(1);
+    } finally {
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+      Element.prototype.getBoundingClientRect = originalGetBcr;
+    }
   });
 });

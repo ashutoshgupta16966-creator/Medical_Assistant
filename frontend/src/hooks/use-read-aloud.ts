@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 export type SpeechLocale = 'en-IN' | 'hi-IN';
 
@@ -18,10 +18,18 @@ interface OffsetSegment {
   readonly end: number;
 }
 
-interface WordToken {
+export interface WordToken {
   readonly start: number;
   readonly end: number;
   readonly text: string;
+}
+
+export interface AutoScrollGuard {
+  readonly sessionId: number;
+  readonly shouldAutoScroll: () => boolean;
+  readonly markUserScrolled: () => void;
+  readonly isProgrammaticScroll: () => boolean;
+  readonly markProgrammaticScroll: () => void;
 }
 
 export interface ToggleSpeakOptions {
@@ -29,6 +37,8 @@ export interface ToggleSpeakOptions {
   readonly lang: SpeechLocale;
   readonly text?: string;
   readonly segments?: readonly SpeechSegmentInput[];
+  /** Optional HTML audio URL (e.g. Gemini TTS audio). When omitted, uses Web Speech API. */
+  readonly audioUrl?: string;
 }
 
 const MALE_VOICE_PATTERN =
@@ -156,6 +166,53 @@ function findTokenIndexForChar(tokens: readonly WordToken[], charIndex: number):
   return tokens.length - 1;
 }
 
+function getWordWeight(word: string): number {
+  const cleanLength = Math.max(1, word.replace(/[.,।!?;:()"'[\]{}]/g, '').length);
+  let pauseWeight = 0;
+  if (/[.।!?]$/.test(word)) {
+    pauseWeight = 3;
+  } else if (/[,;:]$/.test(word)) {
+    pauseWeight = 1.5;
+  }
+  return cleanLength + pauseWeight;
+}
+
+/**
+ * Computes character-length-weighted cumulative progress ratios for each word
+ * so HTML `<audio>` playback highlights track word length accurately.
+ */
+export function buildWeightedWordEndRatios(tokens: readonly WordToken[]): number[] {
+  if (!tokens.length) return [];
+  const weights = tokens.map((token) => getWordWeight(token.text));
+  const totalWeight = weights.reduce((sum, w) => sum + w, 0) || 1;
+  let cumulative = 0;
+  return weights.map((w) => {
+    cumulative += w;
+    return cumulative / totalWeight;
+  });
+}
+
+/**
+ * Maps real HTML `<audio>` playback progress (`currentTime / duration`) to a word index
+ * using character-length-weighted intervals.
+ */
+export function getWeightedTokenIndex(
+  endRatios: readonly number[],
+  currentTime: number,
+  duration: number,
+): number {
+  if (!endRatios.length || !Number.isFinite(duration) || duration <= 0) {
+    return -1;
+  }
+  const progress = Math.max(0, Math.min(1, currentTime / duration));
+  for (let i = 0; i < endRatios.length; i += 1) {
+    if (progress <= endRatios[i]) {
+      return i;
+    }
+  }
+  return endRatios.length - 1;
+}
+
 function estimateWordDurationMs(word: string, rate: number): number {
   const cleanLength = Math.max(1, word.replace(/[.,।!?;:()"'[\]{}]/g, '').length);
   const baseMs = Math.min(620, Math.max(175, cleanLength * 62));
@@ -175,21 +232,41 @@ function cancelBrowserSpeech() {
 }
 
 /**
- * Shared read-aloud hook with male voice selection, exact `onboundary`
- * word-by-word highlighting, smooth timing fallback for mobile browsers,
- * and immediate highlight reset on pause/stop/end/error/switch.
+ * Shared read-aloud hook supporting both Web Speech API (`window.speechSynthesis`)
+ * and optional HTML `<audio>` URLs:
+ * - Never highlights on button tap; stays unhighlighted while loading/buffering.
+ * - Starts highlighting only when playback actually begins (`onstart` / `playing`).
+ * - Drives word highlights from `onboundary` (with calibrated `onstart`-only fallback
+ *   that pauses on `onpause` and resumes on `onresume`), or from real character-weighted
+ *   `audio.currentTime / audio.duration` progress frozen during `waiting`/`pause`.
+ * - Tracks manual user scroll per playback session so auto-scroll yields immediately.
  */
 export function useReadAloud() {
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
   const [activeRange, setActiveRange] = useState<SpeechRange | null>(null);
   const [activeOffsets, setActiveOffsets] = useState<readonly OffsetSegment[]>([]);
+  const [sessionId, setSessionId] = useState(0);
 
   const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
   const sessionIdRef = useRef(0);
   const fallbackTimerRef = useRef<number | null>(null);
   const startWatchTimerRef = useRef<number | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioCleanupRef = useRef<(() => void) | null>(null);
+
   const boundaryFiredRef = useRef(false);
   const onStartFiredRef = useRef(false);
+  const fallbackActiveRef = useRef(false);
+  const fallbackTokensRef = useRef<readonly WordToken[]>([]);
+  const fallbackIndexRef = useRef(0);
+  const fallbackRateRef = useRef(0.96);
+  const isPausedRef = useRef(false);
+
+  const userHasScrolledRef = useRef(false);
+  const lastProgrammaticScrollAtRef = useRef(0);
 
   const clearTimers = useCallback(() => {
     if (fallbackTimerRef.current !== null) {
@@ -200,22 +277,51 @@ export function useReadAloud() {
       window.clearTimeout(startWatchTimerRef.current);
       startWatchTimerRef.current = null;
     }
+    if (rafRef.current !== null && typeof window.cancelAnimationFrame === 'function') {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+  }, []);
+
+  const cleanupAudio = useCallback(() => {
+    if (audioCleanupRef.current) {
+      audioCleanupRef.current();
+      audioCleanupRef.current = null;
+    }
+    if (audioRef.current) {
+      try {
+        audioRef.current.pause();
+        audioRef.current.currentTime = 0;
+      } catch {
+        // Ignore teardown errors in restricted environments.
+      }
+      audioRef.current = null;
+    }
   }, []);
 
   const resetHighlight = useCallback(() => {
     clearTimers();
+    fallbackActiveRef.current = false;
+    fallbackTokensRef.current = [];
+    fallbackIndexRef.current = 0;
+    boundaryFiredRef.current = false;
+    onStartFiredRef.current = false;
+    isPausedRef.current = false;
     setActiveId(null);
+    setIsPlaying(false);
+    setIsPaused(false);
     setActiveRange(null);
     setActiveOffsets([]);
   }, [clearTimers]);
 
   const stop = useCallback(() => {
     sessionIdRef.current += 1;
-    boundaryFiredRef.current = false;
-    onStartFiredRef.current = false;
+    setSessionId(sessionIdRef.current);
+    userHasScrolledRef.current = false;
+    cleanupAudio();
     cancelBrowserSpeech();
     resetHighlight();
-  }, [resetHighlight]);
+  }, [cleanupAudio, resetHighlight]);
 
   // Keep browser voice list warm as Chrome/Edge load voices asynchronously.
   useEffect(() => {
@@ -238,33 +344,42 @@ export function useReadAloud() {
   // Always cancel speech and clear timers on unmount.
   useEffect(() => () => stop(), [stop]);
 
-  const startTimingFallback = useCallback(
-    (sessionId: number, tokens: readonly WordToken[], startIdx: number, rate: number) => {
-      let currentIdx = startIdx;
+  const runTimingFallback = useCallback((currentSessionId: number) => {
+    if (fallbackTimerRef.current !== null) {
+      window.clearTimeout(fallbackTimerRef.current);
+      fallbackTimerRef.current = null;
+    }
 
-      const step = () => {
-        if (sessionId !== sessionIdRef.current || boundaryFiredRef.current) return;
-        if (currentIdx >= tokens.length) return;
+    const tokens = fallbackTokensRef.current;
+    const rate = fallbackRateRef.current;
 
-        const token = tokens[currentIdx];
-        setActiveRange({ start: token.start, end: token.end });
+    const step = () => {
+      if (
+        currentSessionId !== sessionIdRef.current ||
+        boundaryFiredRef.current ||
+        isPausedRef.current
+      ) {
+        return;
+      }
 
-        const delay = estimateWordDurationMs(token.text, rate);
-        currentIdx += 1;
-        if (currentIdx < tokens.length) {
-          fallbackTimerRef.current = window.setTimeout(step, delay);
-        }
-      };
+      const idx = fallbackIndexRef.current;
+      if (idx >= tokens.length) return;
 
-      step();
-    },
-    [],
-  );
+      const token = tokens[idx];
+      setActiveRange({ start: token.start, end: token.end });
+
+      const delay = estimateWordDurationMs(token.text, rate);
+      fallbackIndexRef.current = idx + 1;
+      if (fallbackIndexRef.current < tokens.length) {
+        fallbackTimerRef.current = window.setTimeout(step, delay);
+      }
+    };
+
+    step();
+  }, []);
 
   const toggleSpeak = useCallback(
-    ({ id, lang, text, segments }: ToggleSpeakOptions) => {
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-
+    ({ id, lang, text, segments, audioUrl }: ToggleSpeakOptions) => {
       if (activeId === id) {
         stop();
         return;
@@ -280,19 +395,121 @@ export function useReadAloud() {
       const { fullText, offsets, tokens } = buildSpeechSequence(inputSegments, lang);
       if (!fullText.trim()) return;
 
-      // Cancel any previous utterance and reset previous highlight immediately.
+      // Cancel any previous playback, clear old highlights, and reset manual scroll tracking.
       stop();
 
-      const sessionId = sessionIdRef.current;
+      const currentSessionId = sessionIdRef.current;
+
+      // Optional HTML <audio> playback path (e.g. Gemini TTS audio).
+      if (audioUrl && typeof Audio !== 'undefined') {
+        const audio = new Audio(audioUrl);
+        audioRef.current = audio;
+
+        const endRatios = buildWeightedWordEndRatios(tokens);
+        let isAudioPlaying = false;
+
+        const updateFromAudioProgress = () => {
+          if (currentSessionId !== sessionIdRef.current || !isAudioPlaying) return;
+          const idx = getWeightedTokenIndex(endRatios, audio.currentTime, audio.duration);
+          if (idx >= 0) {
+            const token = tokens[idx];
+            setActiveRange({ start: token.start, end: token.end });
+          }
+        };
+
+        const tick = () => {
+          if (currentSessionId !== sessionIdRef.current || !isAudioPlaying) return;
+          updateFromAudioProgress();
+          if (typeof window.requestAnimationFrame === 'function') {
+            rafRef.current = window.requestAnimationFrame(tick);
+          }
+        };
+
+        const stopRaf = () => {
+          if (rafRef.current !== null && typeof window.cancelAnimationFrame === 'function') {
+            window.cancelAnimationFrame(rafRef.current);
+            rafRef.current = null;
+          }
+        };
+
+        const onPlaying = () => {
+          if (currentSessionId !== sessionIdRef.current) return;
+          isAudioPlaying = true;
+          isPausedRef.current = false;
+          setIsPlaying(true);
+          setIsPaused(false);
+          updateFromAudioProgress();
+          stopRaf();
+          if (typeof window.requestAnimationFrame === 'function') {
+            rafRef.current = window.requestAnimationFrame(tick);
+          }
+        };
+
+        const onFreeze = () => {
+          if (currentSessionId !== sessionIdRef.current) return;
+          isAudioPlaying = false;
+          isPausedRef.current = true;
+          setIsPaused(true);
+          stopRaf();
+        };
+
+        const onTimeUpdate = () => {
+          updateFromAudioProgress();
+        };
+
+        const onFinish = () => {
+          if (currentSessionId !== sessionIdRef.current) return;
+          isAudioPlaying = false;
+          cleanupAudio();
+          resetHighlight();
+        };
+
+        audio.addEventListener('playing', onPlaying);
+        audio.addEventListener('timeupdate', onTimeUpdate);
+        audio.addEventListener('waiting', onFreeze);
+        audio.addEventListener('pause', onFreeze);
+        audio.addEventListener('ended', onFinish);
+        audio.addEventListener('error', onFinish);
+
+        audioCleanupRef.current = () => {
+          audio.removeEventListener('playing', onPlaying);
+          audio.removeEventListener('timeupdate', onTimeUpdate);
+          audio.removeEventListener('waiting', onFreeze);
+          audio.removeEventListener('pause', onFreeze);
+          audio.removeEventListener('ended', onFinish);
+          audio.removeEventListener('error', onFinish);
+        };
+
+        // Mark session active in loading/buffering state — keep activeRange null until `playing` fires.
+        setActiveId(id);
+        setActiveOffsets(offsets);
+        setIsPlaying(false);
+        setIsPaused(false);
+        setActiveRange(null);
+
+        void audio.play().catch(onFinish);
+        return;
+      }
+
+      // Web Speech API path.
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+
       const synth = window.speechSynthesis;
-      const availableVoices =
-        synth.getVoices?.() ?? voicesRef.current ?? [];
+      const availableVoices = synth.getVoices?.() ?? voicesRef.current ?? [];
       if (availableVoices.length > 0) {
         voicesRef.current = availableVoices;
       }
 
       const { voice, isExplicitMale } = selectMaleVoice(availableVoices, lang);
       const rate = 0.96;
+
+      fallbackTokensRef.current = tokens;
+      fallbackIndexRef.current = 0;
+      fallbackRateRef.current = rate;
+      fallbackActiveRef.current = false;
+      boundaryFiredRef.current = false;
+      onStartFiredRef.current = false;
+      isPausedRef.current = false;
 
       const utterance = new SpeechSynthesisUtterance(fullText);
       utterance.lang = lang;
@@ -302,65 +519,89 @@ export function useReadAloud() {
       utterance.rate = rate;
       utterance.pitch = isExplicitMale ? 1.0 : 0.88;
 
-      const scheduleFallbackIfNeeded = (delayMs: number, checkSpeaking: boolean) => {
+      utterance.onstart = () => {
+        if (currentSessionId !== sessionIdRef.current) return;
+        onStartFiredRef.current = true;
+        isPausedRef.current = false;
+        setIsPlaying(true);
+        setIsPaused(false);
+
+        if (tokens.length > 0 && !boundaryFiredRef.current) {
+          setActiveRange({ start: tokens[0].start, end: tokens[0].end });
+          fallbackIndexRef.current = 1;
+        }
+
+        // Start calibrated fallback only inside `onstart` if `onboundary` never fires.
         if (startWatchTimerRef.current !== null) {
           window.clearTimeout(startWatchTimerRef.current);
         }
         startWatchTimerRef.current = window.setTimeout(() => {
-          if (sessionId !== sessionIdRef.current || boundaryFiredRef.current) return;
-          if (checkSpeaking && !synth.speaking) return;
-          startTimingFallback(sessionId, tokens, 0, rate);
-        }, delayMs);
-      };
-
-      utterance.onstart = () => {
-        if (sessionId !== sessionIdRef.current) return;
-        onStartFiredRef.current = true;
-        setActiveId(id);
-        setActiveOffsets(offsets);
-        if (tokens.length > 0) {
-          setActiveRange({ start: tokens[0].start, end: tokens[0].end });
-        }
-        scheduleFallbackIfNeeded(320, false);
+          if (
+            currentSessionId !== sessionIdRef.current ||
+            boundaryFiredRef.current ||
+            isPausedRef.current
+          ) {
+            return;
+          }
+          fallbackActiveRef.current = true;
+          runTimingFallback(currentSessionId);
+        }, 380);
       };
 
       utterance.onboundary = (event: SpeechSynthesisEvent) => {
-        if (sessionId !== sessionIdRef.current) return;
+        if (currentSessionId !== sessionIdRef.current) return;
         if (event.name && event.name !== 'word') return;
 
         boundaryFiredRef.current = true;
+        fallbackActiveRef.current = false;
+        isPausedRef.current = false;
+        setIsPlaying(true);
+        setIsPaused(false);
         clearTimers();
 
         const idx = findTokenIndexForChar(tokens, event.charIndex ?? 0);
         if (idx >= 0) {
           const token = tokens[idx];
+          fallbackIndexRef.current = idx + 1;
           setActiveRange({ start: token.start, end: token.end });
         }
       };
 
+      utterance.onpause = () => {
+        if (currentSessionId !== sessionIdRef.current) return;
+        isPausedRef.current = true;
+        setIsPaused(true);
+        clearTimers();
+      };
+
+      utterance.onresume = () => {
+        if (currentSessionId !== sessionIdRef.current) return;
+        isPausedRef.current = false;
+        setIsPaused(false);
+        if ((fallbackActiveRef.current || onStartFiredRef.current) && !boundaryFiredRef.current) {
+          fallbackActiveRef.current = true;
+          runTimingFallback(currentSessionId);
+        }
+      };
+
       const handleFinish = () => {
-        if (sessionId !== sessionIdRef.current) return;
-        boundaryFiredRef.current = false;
-        onStartFiredRef.current = false;
+        if (currentSessionId !== sessionIdRef.current) return;
         resetHighlight();
       };
 
       utterance.onend = handleFinish;
       utterance.onerror = handleFinish;
-      utterance.onpause = handleFinish;
 
+      // Stay in loading/buffering state on tap — DO NOT highlight any word until `onstart` fires.
       setActiveId(id);
       setActiveOffsets(offsets);
-      setActiveRange(
-        tokens.length > 0 ? { start: tokens[0].start, end: tokens[0].end } : null,
-      );
+      setIsPlaying(false);
+      setIsPaused(false);
+      setActiveRange(null);
 
       synth.speak(utterance);
-
-      // Backup timer for mobile browsers that don't fire `onstart` or `onboundary`.
-      scheduleFallbackIfNeeded(500, true);
     },
-    [activeId, clearTimers, resetHighlight, startTimingFallback, stop],
+    [activeId, cleanupAudio, clearTimers, resetHighlight, runTimingFallback, stop],
   );
 
   const getSegmentRange = useCallback(
@@ -382,10 +623,29 @@ export function useReadAloud() {
     [activeId, activeOffsets, activeRange],
   );
 
+  const autoScrollGuard = useMemo<AutoScrollGuard>(
+    () => ({
+      sessionId,
+      shouldAutoScroll: () => !userHasScrolledRef.current,
+      markUserScrolled: () => {
+        userHasScrolledRef.current = true;
+      },
+      isProgrammaticScroll: () => Date.now() - lastProgrammaticScrollAtRef.current < 900,
+      markProgrammaticScroll: () => {
+        lastProgrammaticScrollAtRef.current = Date.now();
+      },
+    }),
+    [sessionId],
+  );
+
   return {
     activeId,
-    activeRange,
     isSpeaking: activeId !== null,
+    isLoading: activeId !== null && !isPlaying && !isPaused,
+    isPlaying,
+    isPaused,
+    activeRange,
+    autoScrollGuard,
     toggleSpeak,
     stop,
     getSegmentRange,

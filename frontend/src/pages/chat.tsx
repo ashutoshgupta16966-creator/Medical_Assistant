@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useChatHealth } from '@workspace/api-client-react';
 import { AlertCircle, HeartPulse, RotateCcw, Send, ShieldCheck, Stethoscope, X } from 'lucide-react';
 import { HighlightedSpeechText, ReadAloudButton } from '@/components/read-aloud';
-import { useReadAloud, type SpeechRange } from '@/hooks/use-read-aloud';
+import { useReadAloud, type AutoScrollGuard, type SpeechRange } from '@/hooks/use-read-aloud';
 
 export type ChatLanguage = 'en' | 'hi';
 
@@ -131,13 +131,17 @@ function MessageBubble({
   message,
   language,
   isSpeaking,
+  isLoading,
   activeRange,
+  autoScrollGuard,
   onReadAloud,
 }: {
   message: ChatMessage;
   language: ChatLanguage;
   isSpeaking: boolean;
+  isLoading: boolean;
   activeRange: SpeechRange | null;
+  autoScrollGuard: AutoScrollGuard;
   onReadAloud: () => void;
 }) {
   const isUser = message.role === 'user';
@@ -161,6 +165,7 @@ function MessageBubble({
           </div>
           <ReadAloudButton
             isSpeaking={isSpeaking}
+            isLoading={isLoading}
             onClick={onReadAloud}
             variant="icon"
             ariaLabel={isSpeaking ? 'Stop reading this response' : 'Read this response aloud'}
@@ -184,6 +189,7 @@ function MessageBubble({
             <HighlightedSpeechText
               text={displayText}
               activeRange={activeRange}
+              autoScrollGuard={autoScrollGuard}
               className="whitespace-pre-wrap"
             />
           )}
@@ -417,7 +423,9 @@ export function Chat({ messages, onAddMessage, language, onLanguageChange, onCle
                     message={message}
                     language={language}
                     isSpeaking={readAloud.activeId === message.id}
+                    isLoading={readAloud.activeId === message.id && readAloud.isLoading}
                     activeRange={readAloud.getSegmentRange(message.id)}
+                    autoScrollGuard={readAloud.autoScrollGuard}
                     onReadAloud={() => readMessageAloud(message)}
                   />
                 ))}
