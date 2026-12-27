@@ -2,39 +2,92 @@ import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenAI } from "@google/genai";
 
 /**
- * Model tier definition.
+ * Supported AI provider identifiers.
+ */
+export type AIProvider = "gemini" | "anthropic";
+
+/**
+ * Model tier definition in the fallback chain.
  */
 export interface ModelTier {
   readonly id: string;
-  readonly provider: "anthropic" | "gemini";
+  readonly provider: AIProvider;
+  readonly role: "primary" | "fallback_1" | "fallback_2" | "fallback_3" | "custom";
+  readonly envVar?: string;
 }
 
 /**
- * Fallback chain in exact order:
- * 1. gemini-3.8-flash      (Primary)
- * 2. gemini-3.5-flash-lite (Fallback 1 - fast & low cost)
- * 3. claude-sonnet-5-6     (Fallback 2)
- * 4. claude-haiku-5-5      (Fallback 3 - final backup)
+ * Single centralized configuration for the interleaved multi-provider fallback chain.
+ * Update model IDs or timeouts here (or via environment variables) without touching core logic.
+ *
+ * Interleaved order (Gemini first, alternating with Claude — never back-to-back same provider):
+ * 1. Primary    (gemini):    gemini-3.8-flash      — Google's official replacement for gemini-2.5-pro
+ * 2. Fallback 1 (anthropic): claude-sonnet-5-6     — latest stable Claude Sonnet
+ * 3. Fallback 2 (gemini):    gemini-3.5-flash-lite — fast, lightweight Gemini backup (gemini-2.5-flash replacement)
+ * 4. Fallback 3 (anthropic): claude-haiku-5-5      — latest stable, fastest Claude Haiku backup
  */
+export const AI_FALLBACK_CONFIG = {
+  /** Strict maximum timeout per model attempt (15 seconds). */
+  timeoutMs: 15_000,
+  /** Maximum idle time between stream chunks before aborting (capped at timeoutMs). */
+  stallTimeoutMs: 15_000,
+  /** Default interleaved model IDs. */
+  defaultModels: {
+    geminiPrimary: "gemini-3.8-flash",
+    claudeSonnet: "claude-sonnet-5-6",
+    geminiFlash: "gemini-3.5-flash-lite",
+    claudeHaiku: "claude-haiku-5-5",
+  },
+  /** Environment variable names that can override model IDs without code changes. */
+  envKeys: {
+    geminiPrimary: "GEMINI_PRO_MODEL",
+    claudeSonnet: "CLAUDE_SONNET_MODEL",
+    geminiFlash: "GEMINI_FLASH_MODEL",
+    claudeHaiku: "CLAUDE_HAIKU_MODEL",
+    chainOverride: "AI_MODELS",
+    legacyGeminiOverride: "GEMINI_MODELS",
+  },
+} as const;
+
 export const DEFAULT_FALLBACK_TIERS: readonly ModelTier[] = [
-  { id: "gemini-3.8-flash", provider: "gemini" },
-  { id: "gemini-3.5-flash-lite", provider: "gemini" },
-  { id: "claude-sonnet-5-6", provider: "anthropic" },
-  { id: "claude-haiku-5-5", provider: "anthropic" },
+  {
+    id: AI_FALLBACK_CONFIG.defaultModels.geminiPrimary,
+    provider: "gemini",
+    role: "primary",
+    envVar: AI_FALLBACK_CONFIG.envKeys.geminiPrimary,
+  },
+  {
+    id: AI_FALLBACK_CONFIG.defaultModels.claudeSonnet,
+    provider: "anthropic",
+    role: "fallback_1",
+    envVar: AI_FALLBACK_CONFIG.envKeys.claudeSonnet,
+  },
+  {
+    id: AI_FALLBACK_CONFIG.defaultModels.geminiFlash,
+    provider: "gemini",
+    role: "fallback_2",
+    envVar: AI_FALLBACK_CONFIG.envKeys.geminiFlash,
+  },
+  {
+    id: AI_FALLBACK_CONFIG.defaultModels.claudeHaiku,
+    provider: "anthropic",
+    role: "fallback_3",
+    envVar: AI_FALLBACK_CONFIG.envKeys.claudeHaiku,
+  },
 ];
 
 export const FALLBACK_TIERS = DEFAULT_FALLBACK_TIERS;
 
-/** Per-call timeout for stuck calls (25 seconds). */
-export const MODEL_TIMEOUT_MS = 25_000;
+/** Per-call strict timeout for each model attempt (15 seconds). */
+export const MODEL_TIMEOUT_MS = AI_FALLBACK_CONFIG.timeoutMs;
 
-/** Stall timeout: fail if no new chunk arrives within 15 seconds. */
-export const STALL_TIMEOUT_MS = 15_000;
+/** Stall timeout: abort if no new chunk arrives within this window (15 seconds). */
+export const STALL_TIMEOUT_MS = AI_FALLBACK_CONFIG.stallTimeoutMs;
 
 /**
  * Normalizes Claude model IDs: maps dot notation in version segments to hyphens.
  */
-export function normalizeModelId(model: string, provider: "anthropic" | "gemini"): string {
+export function normalizeModelId(model: string, provider: AIProvider): string {
   const trimmed = model.trim();
   if (provider === "anthropic") {
     return trimmed.replace(/claude-([a-z]+)-(\d+)\.(\d+)/i, "claude-$1-$2-$3");
@@ -43,32 +96,115 @@ export function normalizeModelId(model: string, provider: "anthropic" | "gemini"
 }
 
 /**
- * Resolves the active model fallback tiers.
- * Reads optional GEMINI_MODELS or AI_MODELS environment overrides (comma-separated).
+ * Infers the provider from a model ID string.
  */
-export function resolveFallbackTiers(): readonly ModelTier[] {
-  const envOverride = process.env.AI_MODELS || process.env.GEMINI_MODELS;
-  if (!envOverride || !envOverride.trim()) {
-    return DEFAULT_FALLBACK_TIERS;
+export function inferProviderFromModelId(modelId: string): AIProvider {
+  return modelId.trim().toLowerCase().startsWith("claude") ? "anthropic" : "gemini";
+}
+
+/**
+ * Returns true if any two adjacent tiers use the same provider.
+ */
+export function hasBackToBackProvider(tiers: readonly ModelTier[]): boolean {
+  for (let i = 1; i < tiers.length; i += 1) {
+    if (tiers[i].provider === tiers[i - 1].provider) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Resolves the active model fallback tiers.
+ *
+ * Precedence:
+ * 1. Full comma-separated override via `AI_MODELS` (or legacy `GEMINI_MODELS`)
+ * 2. Per-slot overrides via `GEMINI_PRO_MODEL`, `CLAUDE_SONNET_MODEL`,
+ *    `GEMINI_FLASH_MODEL`, `CLAUDE_HAIKU_MODEL`
+ * 3. `AI_FALLBACK_CONFIG.defaultModels`
+ */
+export function resolveFallbackTiers(
+  env: NodeJS.ProcessEnv = process.env,
+): readonly ModelTier[] {
+  const envOverride =
+    env[AI_FALLBACK_CONFIG.envKeys.chainOverride] ||
+    env[AI_FALLBACK_CONFIG.envKeys.legacyGeminiOverride];
+
+  if (envOverride && envOverride.trim()) {
+    const items = envOverride
+      .split(",")
+      .map((m) => m.trim())
+      .filter(Boolean);
+
+    if (items.length > 0) {
+      const tiers: ModelTier[] = items.map((id) => {
+        const provider = inferProviderFromModelId(id);
+        return {
+          id: normalizeModelId(id, provider),
+          provider,
+          role: "custom",
+        };
+      });
+
+      if (hasBackToBackProvider(tiers)) {
+        console.warn(
+          `[ai-fallback] Configured ${AI_FALLBACK_CONFIG.envKeys.chainOverride} override has back-to-back tiers from the same provider: [${tiers
+            .map((t) => `${t.id}(${t.provider})`)
+            .join(" -> ")}]. Interleaving gemini and anthropic is recommended for cross-provider reliability.`,
+        );
+      }
+
+      return tiers;
+    }
   }
 
-  const items = envOverride
-    .split(",")
-    .map((m) => m.trim())
-    .filter(Boolean);
+  const resolveSlot = (envVar: string, fallbackId: string, provider: AIProvider): string => {
+    const value = env[envVar]?.trim();
+    return normalizeModelId(value || fallbackId, provider);
+  };
 
-  if (items.length === 0) {
-    return DEFAULT_FALLBACK_TIERS;
-  }
-
-  return items.map((id) => {
-    const isClaude = id.toLowerCase().startsWith("claude");
-    const provider: "anthropic" | "gemini" = isClaude ? "anthropic" : "gemini";
-    return {
-      id: normalizeModelId(id, provider),
-      provider,
-    };
-  });
+  return [
+    {
+      id: resolveSlot(
+        AI_FALLBACK_CONFIG.envKeys.geminiPrimary,
+        AI_FALLBACK_CONFIG.defaultModels.geminiPrimary,
+        "gemini",
+      ),
+      provider: "gemini",
+      role: "primary",
+      envVar: AI_FALLBACK_CONFIG.envKeys.geminiPrimary,
+    },
+    {
+      id: resolveSlot(
+        AI_FALLBACK_CONFIG.envKeys.claudeSonnet,
+        AI_FALLBACK_CONFIG.defaultModels.claudeSonnet,
+        "anthropic",
+      ),
+      provider: "anthropic",
+      role: "fallback_1",
+      envVar: AI_FALLBACK_CONFIG.envKeys.claudeSonnet,
+    },
+    {
+      id: resolveSlot(
+        AI_FALLBACK_CONFIG.envKeys.geminiFlash,
+        AI_FALLBACK_CONFIG.defaultModels.geminiFlash,
+        "gemini",
+      ),
+      provider: "gemini",
+      role: "fallback_2",
+      envVar: AI_FALLBACK_CONFIG.envKeys.geminiFlash,
+    },
+    {
+      id: resolveSlot(
+        AI_FALLBACK_CONFIG.envKeys.claudeHaiku,
+        AI_FALLBACK_CONFIG.defaultModels.claudeHaiku,
+        "anthropic",
+      ),
+      provider: "anthropic",
+      role: "fallback_3",
+      envVar: AI_FALLBACK_CONFIG.envKeys.claudeHaiku,
+    },
+  ];
 }
 
 /**
@@ -104,12 +240,10 @@ export function joinContinuation(existing: string, continuation: string): string
 
     if (lastWordClean && firstWordClean) {
       if (lastWordClean === firstWordClean) {
-        // Repeated word at boundary (e.g. "...take paracetamol" + "paracetamol twice daily")
         const afterFirstWord = trimmedContinuation.slice(firstWordRaw.length).trimStart();
         return `${existing.trimEnd()} ${afterFirstWord}`;
       }
       if (firstWordClean.startsWith(lastWordClean)) {
-        // Incomplete word completed (e.g. "...take dehydra" + "dehydration is common")
         const existingWithoutLast = existing.trimEnd().slice(0, -lastWordRaw.length);
         return `${existingWithoutLast}${trimmedContinuation}`;
       }
@@ -125,6 +259,14 @@ export function joinContinuation(existing: string, continuation: string): string
   }
 
   return existing + continuation;
+}
+
+/**
+ * Normalizes model text output across providers so callers receive a consistent format.
+ */
+export function normalizeModelOutput(text: string): string {
+  if (!text) return "";
+  return text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").trim();
 }
 
 /**
@@ -145,13 +287,20 @@ export interface ImagePayload {
   readonly base64: string;
 }
 
+export interface FallbackMessage {
+  readonly role: "user" | "assistant";
+  readonly content: string;
+}
+
 export interface TierLogEntry {
   readonly model: string;
-  readonly provider: "anthropic" | "gemini";
+  readonly provider: AIProvider;
   readonly startIso: string;
   readonly endIso: string;
   readonly elapsedMs: number;
+  readonly latencyMs: number;
   readonly result: "success" | "timeout" | "stalled" | "error" | "empty" | "skipped_no_key";
+  readonly errorCode?: number | string;
   readonly errorType?: string;
   readonly errorBody?: string;
   readonly emptyDetails?: string;
@@ -161,9 +310,15 @@ export interface TierLogEntry {
 
 export interface FallbackChainOptions {
   readonly systemPrompt: string;
-  readonly originalUserPrompt: string;
+  readonly originalUserPrompt?: string;
+  readonly messages?: readonly FallbackMessage[];
   readonly imagePayload?: ImagePayload;
+  readonly timeoutMs?: number;
   readonly onTierLog?: (log: TierLogEntry) => void;
+}
+
+export interface GenerateWithFallbackInput extends FallbackChainOptions {
+  readonly tiers?: readonly ModelTier[];
 }
 
 export interface FallbackChainResult {
@@ -171,6 +326,8 @@ export interface FallbackChainResult {
   readonly completed: boolean;
   readonly totalElapsedMs: number;
   readonly answeredBy?: string;
+  readonly answeredProvider?: AIProvider;
+  readonly attempts: readonly TierLogEntry[];
 }
 
 interface StreamAttemptResult {
@@ -197,6 +354,88 @@ function redactSecrets(input: string): string {
     .replace(/AIza[A-Za-z0-9_-]+/g, "[REDACTED]")
     .replace(/([?&]key=)[^&\s"']+/gi, "$1[REDACTED]")
     .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, "$1[REDACTED]");
+}
+
+/**
+ * Extracts a structured error code (HTTP status, network code, timeout, etc.) for logs.
+ */
+export function extractErrorInfo(
+  err: unknown,
+  failureReason?: StreamAttemptResult["failureReason"],
+): { errorCode?: number | string; errorType?: string; errorBody?: string } {
+  if (failureReason === "timeout") {
+    return {
+      errorCode: "TIMEOUT",
+      errorType: "timeout",
+      errorBody: err ? formatLlmErrorBody(err) : undefined,
+    };
+  }
+  if (failureReason === "stall") {
+    return {
+      errorCode: "STALLED",
+      errorType: "stalled",
+      errorBody: err ? formatLlmErrorBody(err) : undefined,
+    };
+  }
+  if (failureReason === "empty") {
+    return {
+      errorCode: "EMPTY",
+      errorType: "empty",
+    };
+  }
+  if (!err) {
+    return {};
+  }
+
+  const errObj = err as {
+    status?: number;
+    statusCode?: number;
+    code?: string | number;
+    name?: string;
+    message?: string;
+    cause?: { code?: string };
+  };
+
+  const httpStatus =
+    typeof errObj.status === "number"
+      ? errObj.status
+      : typeof errObj.statusCode === "number"
+        ? errObj.statusCode
+        : undefined;
+
+  let errorCode: number | string | undefined = httpStatus;
+  let errorType: string | undefined;
+
+  if (typeof httpStatus === "number") {
+    errorType = `HTTP ${httpStatus}`;
+  } else if (errObj.code !== undefined && errObj.code !== null && String(errObj.code).trim()) {
+    errorCode = String(errObj.code);
+    errorType = String(errObj.code);
+  } else if (errObj.cause?.code) {
+    errorCode = String(errObj.cause.code);
+    errorType = String(errObj.cause.code);
+  } else if (
+    typeof errObj.message === "string" &&
+    /fetch failed|network|econnreset|etimedout|enotfound|socket hang up/i.test(errObj.message)
+  ) {
+    errorCode = "NETWORK_ERROR";
+    errorType = "network_error";
+  } else if (errObj.name && errObj.name !== "Error") {
+    errorCode = errObj.name;
+    errorType = errObj.name;
+  } else if (errObj.message) {
+    errorCode = "ERROR";
+    errorType = redactSecrets(errObj.message).slice(0, 40);
+  } else {
+    errorCode = "ERROR";
+    errorType = "error";
+  }
+
+  return {
+    errorCode,
+    errorType,
+    errorBody: formatLlmErrorBody(err),
+  };
 }
 
 /**
@@ -242,21 +481,50 @@ export function formatLlmErrorBody(err: unknown, maxLength = 800): string {
   return combined.length > maxLength ? `${combined.slice(0, maxLength)}...` : combined;
 }
 
+/**
+ * Normalizes prompt or message history into a non-empty message list ending with a user turn.
+ */
+function buildMessagesForTier(
+  options: FallbackChainOptions,
+  continuationInstruction?: string,
+): FallbackMessage[] {
+  const base: FallbackMessage[] =
+    options.messages && options.messages.length > 0
+      ? options.messages.map((m) => ({ role: m.role, content: m.content }))
+      : [{ role: "user", content: options.originalUserPrompt ?? "" }];
+
+  if (!continuationInstruction) {
+    return base;
+  }
+
+  const last = base[base.length - 1];
+  if (last && last.role === "user") {
+    return [
+      ...base.slice(0, -1),
+      { role: "user", content: `${last.content}\n\n${continuationInstruction}` },
+    ];
+  }
+
+  return [...base, { role: "user", content: continuationInstruction }];
+}
+
 async function streamAnthropic(
   model: string,
   systemPrompt: string,
-  userPrompt: string,
+  messages: readonly FallbackMessage[],
   imagePayload: ImagePayload | undefined,
+  timeoutMs: number,
   onChunk: (chunk: string) => void,
   signal: AbortSignal,
 ): Promise<void> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) throw new Error("ANTHROPIC_API_KEY_MISSING");
 
-  const anthropic = new Anthropic({ apiKey });
+  // maxRetries: 0 ensures immediate failover to the next interleaved provider instead of retrying Anthropic back-to-back.
+  const anthropic = new Anthropic({ apiKey, maxRetries: 0, timeout: timeoutMs });
   const normalizedModel = normalizeModelId(model, "anthropic");
 
-  let content: Array<
+  type AnthropicBlock =
     | { type: "text"; text: string }
     | {
         type: "image";
@@ -265,41 +533,71 @@ async function streamAnthropic(
           media_type: "image/jpeg" | "image/png" | "image/gif" | "image/webp";
           data: string;
         };
-      }
-  >;
+      };
 
-  if (imagePayload) {
-    const validMime =
-      imagePayload.mimeType === "image/png" ||
+  const validMime =
+    imagePayload &&
+    (imagePayload.mimeType === "image/png" ||
       imagePayload.mimeType === "image/webp" ||
-      imagePayload.mimeType === "image/gif"
-        ? (imagePayload.mimeType as "image/png" | "image/webp" | "image/gif")
-        : ("image/jpeg" as const);
+      imagePayload.mimeType === "image/gif")
+      ? (imagePayload.mimeType as "image/png" | "image/webp" | "image/gif")
+      : ("image/jpeg" as const);
 
-    content = [
-      {
-        type: "image",
-        source: {
-          type: "base64",
-          media_type: validMime,
-          data: imagePayload.base64,
-        },
-      },
-      {
-        type: "text",
-        text: userPrompt,
-      },
-    ];
-  } else {
-    content = [{ type: "text", text: userPrompt }];
+  let lastUserIdx = -1;
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    if (messages[i].role === "user") {
+      lastUserIdx = i;
+      break;
+    }
   }
 
+  const anthropicMessages: Array<{
+    role: "user" | "assistant";
+    content: string | AnthropicBlock[];
+  }> = messages.map((msg, idx) => {
+    if (imagePayload && idx === lastUserIdx) {
+      return {
+        role: "user",
+        content: [
+          {
+            type: "image",
+            source: {
+              type: "base64",
+              media_type: validMime,
+              data: imagePayload.base64,
+            },
+          },
+          { type: "text", text: msg.content },
+        ],
+      };
+    }
+    return { role: msg.role, content: msg.content };
+  });
+
+  if (imagePayload && lastUserIdx === -1) {
+    anthropicMessages.push({
+      role: "user",
+      content: [
+        {
+          type: "image",
+          source: {
+            type: "base64",
+            media_type: validMime,
+            data: imagePayload.base64,
+          },
+        },
+        { type: "text", text: "" },
+      ],
+    });
+  }
+
+  // Omit deprecated sampling params (temperature/top_p/top_k) for Claude 5.x compatibility.
   const responseStream = await anthropic.messages.create(
     {
       model: normalizedModel,
       max_tokens: 4096,
       system: systemPrompt,
-      messages: [{ role: "user", content }],
+      messages: anthropicMessages,
       stream: true,
     },
     { signal },
@@ -312,10 +610,7 @@ async function streamAnthropic(
         onChunk(text);
       }
     } else if ((chunk as { type?: string }).type === "error") {
-      const streamErr = new Error(
-        `Anthropic stream error: ${JSON.stringify(chunk)}`,
-      );
-      throw streamErr;
+      throw new Error(`Anthropic stream error: ${JSON.stringify(chunk)}`);
     }
   }
 }
@@ -323,34 +618,74 @@ async function streamAnthropic(
 async function streamGemini(
   model: string,
   systemPrompt: string,
-  userPrompt: string,
+  messages: readonly FallbackMessage[],
   imagePayload: ImagePayload | undefined,
+  timeoutMs: number,
   onChunk: (chunk: string) => void,
   signal: AbortSignal,
 ): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("GEMINI_API_KEY_MISSING");
 
-  const ai = new GoogleGenAI({ apiKey });
+  // retryOptions.attempts = 1 disables internal SDK retries so failover immediately advances to Claude.
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      timeout: timeoutMs,
+      retryOptions: { attempts: 1 },
+    },
+  });
 
-  const parts: Array<
-    { text: string } | { inlineData: { mimeType: string; data: string } }
-  > = [];
+  type GeminiPart =
+    | { text: string }
+    | { inlineData: { mimeType: string; data: string } };
 
-  if (imagePayload) {
-    parts.push({
-      inlineData: {
-        mimeType: imagePayload.mimeType,
-        data: imagePayload.base64,
-      },
+  let lastUserIdx = -1;
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    if (messages[i].role === "user") {
+      lastUserIdx = i;
+      break;
+    }
+  }
+
+  const contents: Array<{ role: "user" | "model"; parts: GeminiPart[] }> = messages.map(
+    (msg, idx) => {
+      const parts: GeminiPart[] = [];
+      if (imagePayload && idx === lastUserIdx) {
+        parts.push({
+          inlineData: {
+            mimeType: imagePayload.mimeType,
+            data: imagePayload.base64,
+          },
+        });
+      }
+      parts.push({ text: msg.content });
+      return {
+        role: msg.role === "assistant" ? "model" : "user",
+        parts,
+      };
+    },
+  );
+
+  if (imagePayload && lastUserIdx === -1) {
+    contents.push({
+      role: "user",
+      parts: [
+        {
+          inlineData: {
+            mimeType: imagePayload.mimeType,
+            data: imagePayload.base64,
+          },
+        },
+        { text: "" },
+      ],
     });
   }
-  parts.push({ text: userPrompt });
 
-  // Omit deprecated sampling params (temperature/topP/topK) for Gemini 3.x compatibility
+  // Omit deprecated sampling params (temperature/topP/topK) for Gemini 3.x+/4.x compatibility.
   const responseStream = await ai.models.generateContentStream({
     model,
-    contents: [{ role: "user", parts }],
+    contents,
     config: {
       systemInstruction: systemPrompt,
       abortSignal: signal,
@@ -396,8 +731,9 @@ async function streamGemini(
 async function executeTierWithTimeouts(
   tier: ModelTier,
   systemPrompt: string,
-  userPrompt: string,
+  messages: readonly FallbackMessage[],
   imagePayload: ImagePayload | undefined,
+  timeoutMs: number,
 ): Promise<StreamAttemptResult> {
   const abortController = new AbortController();
   let accumulated = "";
@@ -405,18 +741,20 @@ async function executeTierWithTimeouts(
   let overallTimer: NodeJS.Timeout | undefined;
   let stallTimer: NodeJS.Timeout | undefined;
 
+  const effectiveStallMs = Math.min(AI_FALLBACK_CONFIG.stallTimeoutMs, timeoutMs);
+
   function resetStallTimer() {
     if (stallTimer) clearTimeout(stallTimer);
     stallTimer = setTimeout(() => {
       failureReason = "stall";
       abortController.abort(new Error("STREAM_STALLED"));
-    }, STALL_TIMEOUT_MS);
+    }, effectiveStallMs);
   }
 
   overallTimer = setTimeout(() => {
     failureReason = "timeout";
-    abortController.abort(new Error("CALL_TIMEOUT"));
-  }, MODEL_TIMEOUT_MS);
+    abortController.abort(new Error(`CALL_TIMEOUT_${timeoutMs}MS`));
+  }, timeoutMs);
 
   resetStallTimer();
 
@@ -431,8 +769,9 @@ async function executeTierWithTimeouts(
       await streamAnthropic(
         tier.id,
         systemPrompt,
-        userPrompt,
+        messages,
         imagePayload,
+        timeoutMs,
         onChunk,
         abortController.signal,
       );
@@ -440,8 +779,9 @@ async function executeTierWithTimeouts(
       streamMeta = await streamGemini(
         tier.id,
         systemPrompt,
-        userPrompt,
+        messages,
         imagePayload,
+        timeoutMs,
         onChunk,
         abortController.signal,
       );
@@ -474,17 +814,22 @@ async function executeTierWithTimeouts(
 }
 
 /**
- * Executes the multi-model fallback chain across tiers in order.
- * If a tier fails with partialText, continues seamlessly on the next tier.
+ * Executes the multi-model interleaved fallback chain across tiers in order.
+ * Fails over immediately (no delay) on 429, 5xx, network errors, timeouts,
+ * stalls, empty responses, or provider/billing errors.
+ * If a tier fails after emitting partialText, seamlessly continues on the next tier.
  */
 export async function executeFallbackChain(
   tiers: readonly ModelTier[],
   options: FallbackChainOptions,
 ): Promise<FallbackChainResult> {
   const requestStart = Date.now();
+  const timeoutMs = options.timeoutMs ?? AI_FALLBACK_CONFIG.timeoutMs;
+  const attempts: TierLogEntry[] = [];
   let partialText = "";
   let successfullyCompleted = false;
   let answeredBy: string | undefined;
+  let answeredProvider: AIProvider | undefined;
 
   for (const tier of tiers) {
     const hasKey =
@@ -494,31 +839,37 @@ export async function executeFallbackChain(
 
     if (!hasKey) {
       const nowIso = new Date().toISOString();
-      options.onTierLog?.({
+      const entry: TierLogEntry = {
         model: tier.id,
         provider: tier.provider,
         startIso: nowIso,
         endIso: nowIso,
         elapsedMs: 0,
+        latencyMs: 0,
         result: "skipped_no_key",
+        errorCode: "NO_API_KEY",
         charsCollectedSoFar: partialText.length,
         continuationUsed: partialText.length > 0,
-      });
+      };
+      attempts.push(entry);
+      options.onTierLog?.(entry);
       continue;
     }
 
     const continuationUsed = partialText.trim().length > 0;
-    const promptForTier = continuationUsed
-      ? `${options.originalUserPrompt}\n\n${buildContinuationInstruction(partialText)}`
-      : options.originalUserPrompt;
+    const messagesForTier = buildMessagesForTier(
+      options,
+      continuationUsed ? buildContinuationInstruction(partialText) : undefined,
+    );
 
     const tierStartDate = new Date();
     const tierStart = Date.now();
     const result = await executeTierWithTimeouts(
       tier,
       options.systemPrompt,
-      promptForTier,
+      messagesForTier,
       options.imagePayload,
+      timeoutMs,
     );
     const tierEndDate = new Date();
     const elapsedMs = Date.now() - tierStart;
@@ -528,6 +879,7 @@ export async function executeFallbackChain(
         ? joinContinuation(partialText, result.text)
         : result.text;
       answeredBy = tier.id;
+      answeredProvider = tier.provider;
     }
 
     let logResult: TierLogEntry["result"] = "error";
@@ -541,35 +893,28 @@ export async function executeFallbackChain(
       logResult = "empty";
     }
 
-    let errorType: string | undefined;
-    let errorBody: string | undefined;
-    if (result.error) {
-      const errObj = result.error as { status?: number; name?: string; message?: string };
-      if (typeof errObj.status === "number") {
-        errorType = `HTTP ${errObj.status}`;
-      } else if (errObj.name && errObj.name !== "Error") {
-        errorType = errObj.name;
-      } else if (errObj.message) {
-        errorType = redactSecrets(errObj.message).slice(0, 40);
-      } else {
-        errorType = "error";
-      }
-      errorBody = formatLlmErrorBody(result.error);
-    }
+    const { errorCode, errorType, errorBody } = extractErrorInfo(
+      result.error,
+      result.failureReason,
+    );
 
-    options.onTierLog?.({
+    const entry: TierLogEntry = {
       model: tier.id,
       provider: tier.provider,
       startIso: tierStartDate.toISOString(),
       endIso: tierEndDate.toISOString(),
       elapsedMs,
+      latencyMs: elapsedMs,
       result: logResult,
+      errorCode,
       errorType,
       errorBody,
       emptyDetails: result.emptyDetails,
       charsCollectedSoFar: partialText.length,
       continuationUsed,
-    });
+    };
+    attempts.push(entry);
+    options.onTierLog?.(entry);
 
     if (result.completed) {
       successfullyCompleted = true;
@@ -579,9 +924,42 @@ export async function executeFallbackChain(
 
   const totalElapsedMs = Date.now() - requestStart;
   return {
-    text: partialText,
+    text: normalizeModelOutput(partialText),
     completed: successfullyCompleted,
     totalElapsedMs,
     answeredBy,
+    answeredProvider,
+    attempts,
   };
+}
+
+/**
+ * Clean modular entry point for calling the interleaved multi-provider fallback chain.
+ * Accepts prompt or message history (plus optional imagePayload) and returns
+ * normalized output along with metadata indicating which model/provider answered.
+ */
+export async function generateWithFallback(
+  input: GenerateWithFallbackInput,
+): Promise<FallbackChainResult> {
+  const tiers = input.tiers ?? resolveFallbackTiers();
+  const onTierLog =
+    input.onTierLog ??
+    ((log: TierLogEntry) => {
+      console.log(
+        `[ai-fallback] Model: ${log.model} (${log.provider}) | ` +
+          `Result: ${log.result}${log.errorCode !== undefined ? ` [${log.errorCode}]` : ""} | ` +
+          `Latency: ${log.latencyMs}ms | Chars: ${log.charsCollectedSoFar}` +
+          (log.errorBody ? ` | ErrorBody: ${log.errorBody}` : "") +
+          (log.emptyDetails ? ` | EmptyDetails: ${log.emptyDetails}` : ""),
+      );
+    });
+
+  return executeFallbackChain(tiers, {
+    systemPrompt: input.systemPrompt,
+    originalUserPrompt: input.originalUserPrompt,
+    messages: input.messages,
+    imagePayload: input.imagePayload,
+    timeoutMs: input.timeoutMs,
+    onTierLog,
+  });
 }

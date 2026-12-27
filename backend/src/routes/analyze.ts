@@ -4,20 +4,20 @@ import sharp from "sharp";
 import {
   FALLBACK_TIERS,
   resolveFallbackTiers,
-  executeFallbackChain,
+  generateWithFallback,
   type TierLogEntry,
 } from "../lib/ai-fallback.js";
 
 const router: IRouter = Router();
 
 // ---------------------------------------------------------------------------
-// Fallback chain in exact order requested:
-// 1. gemini-3.8-flash      (Primary)
-// 2. gemini-3.5-flash-lite (Fallback 1 - fast & low cost)
-// 3. claude-sonnet-5-6     (Fallback 2)
-// 4. claude-haiku-5-5      (Fallback 3 - final backup)
+// Interleaved multi-provider fallback chain (Gemini <-> Claude, 15s timeout):
+// 1. gemini-3.8-flash      (Primary - GEMINI_PRO_MODEL)
+// 2. claude-sonnet-5-6     (Fallback 1 - CLAUDE_SONNET_MODEL)
+// 3. gemini-3.5-flash-lite (Fallback 2 - GEMINI_FLASH_MODEL)
+// 4. claude-haiku-5-5      (Fallback 3 - CLAUDE_HAIKU_MODEL)
 //
-// The list can be overridden via optional env variable AI_MODELS or GEMINI_MODELS.
+// Override individual slots via env vars above, or the full chain via AI_MODELS.
 // ---------------------------------------------------------------------------
 export const ROUTE_FALLBACK_TIERS = FALLBACK_TIERS;
 
@@ -443,7 +443,8 @@ router.post("/analyze", async (req, res) => {
     const tiers = resolveFallbackTiers();
     console.log(`[analyze] Request started. Active fallback tiers: [${tiers.map((t) => t.id).join(", ")}]`);
 
-    const chainResult = await executeFallbackChain(tiers, {
+    const chainResult = await generateWithFallback({
+      tiers,
       systemPrompt: analysisPrompt,
       originalUserPrompt: "Please analyze this medical image carefully and return the required JSON.",
       imagePayload: {
@@ -454,8 +455,9 @@ router.post("/analyze", async (req, res) => {
         // Backend console logging only - never logs user input, patient data, or keys
         console.log(
           `[analyze] Tier: ${log.model} (${log.provider}) | ` +
-            `Start: ${log.startIso} | End: ${log.endIso} | Elapsed: ${log.elapsedMs}ms | ` +
-            `Result: ${log.result}${log.errorType ? ` (${log.errorType})` : ""} | ` +
+            `Start: ${log.startIso} | End: ${log.endIso} | Latency: ${log.latencyMs}ms | ` +
+            `Result: ${log.result}${log.errorCode !== undefined ? ` [code=${log.errorCode}]` : ""}` +
+            `${log.errorType ? ` (${log.errorType})` : ""} | ` +
             `Chars: ${log.charsCollectedSoFar} | Continuation: ${log.continuationUsed}` +
             (log.errorBody ? ` | ErrorBody: ${log.errorBody}` : "") +
             (log.emptyDetails ? ` | EmptyDetails: ${log.emptyDetails}` : ""),
@@ -464,8 +466,10 @@ router.post("/analyze", async (req, res) => {
           {
             model: log.model,
             provider: log.provider,
+            latencyMs: log.latencyMs,
             elapsedMs: log.elapsedMs,
             result: log.result,
+            ...(log.errorCode !== undefined ? { errorCode: log.errorCode } : {}),
             ...(log.errorType ? { errorType: log.errorType } : {}),
             ...(log.errorBody ? { errorBody: log.errorBody } : {}),
             ...(log.emptyDetails ? { emptyDetails: log.emptyDetails } : {}),
@@ -478,13 +482,14 @@ router.post("/analyze", async (req, res) => {
     });
 
     console.log(
-      `[analyze] Answered by: ${chainResult.answeredBy ?? "none"} | ` +
+      `[analyze] Answered by: ${chainResult.answeredBy ?? "none"} (${chainResult.answeredProvider ?? "none"}) | ` +
         `Total request elapsed: ${chainResult.totalElapsedMs}ms | ` +
         `Chars collected: ${chainResult.text.length} | Completed: ${chainResult.completed}`,
     );
     req.log.info(
       {
         answeredBy: chainResult.answeredBy ?? "none",
+        answeredProvider: chainResult.answeredProvider ?? "none",
         totalElapsedMs: chainResult.totalElapsedMs,
         completed: chainResult.completed,
       },
