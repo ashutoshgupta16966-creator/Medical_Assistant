@@ -173,7 +173,7 @@ export function HighlightedSpeechText({
       <mark
         ref={activeWordRef}
         data-tts-active="true"
-        className="box-decoration-clone rounded-[0.3rem] bg-[#FACC15] px-0.5 -mx-0.5 text-[#0F172A] shadow-[0_0_10px_rgba(250,204,21,0.45)] transition-colors duration-150 dark:bg-[#FACC15] dark:text-[#0F172A]"
+        className="box-decoration-clone rounded-[0.25rem] bg-[#FACC15] px-0.5 -mx-0.5 text-[#0F172A] transition-colors duration-100 dark:bg-[#FACC15] dark:text-[#0F172A]"
       >
         {active}
       </mark>
@@ -210,7 +210,7 @@ export function ReadAloudButton({
   const Icon = isSpeaking ? VolumeX : Volume2;
 
   const stateClasses = isSpeaking
-    ? 'border-amber-400 bg-[#FACC15] text-[#0F172A] shadow-[0_0_12px_rgba(250,204,21,0.38)] hover:bg-amber-300 dark:border-amber-300 dark:bg-[#FACC15] dark:text-[#0F172A] dark:hover:bg-amber-300'
+    ? 'border-amber-500 bg-[#FACC15] text-[#0F172A] hover:bg-amber-300 dark:border-amber-400 dark:bg-[#FACC15] dark:text-[#0F172A] dark:hover:bg-amber-300'
     : 'border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100 dark:border-teal-500/50 dark:bg-[#13353A] dark:text-[#5EEAD4] dark:hover:bg-[#18444A]';
 
   const layoutClasses =

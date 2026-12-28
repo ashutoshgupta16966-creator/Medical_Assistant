@@ -37,25 +37,25 @@ function toError(value: unknown): Error {
 
 function DefaultFallback({ error, resetError }: ErrorFallbackProps) {
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-gray-50 p-6">
-      <div className="max-w-lg w-full text-center">
-        <h1 className="text-xl font-semibold text-gray-900">
+    <div className="min-h-screen w-full flex items-center justify-center bg-[var(--surface-canvas)] p-6 text-[var(--ink)]">
+      <div className="card-surface max-w-lg w-full rounded-[20px] p-6 text-center sm:p-8">
+        <h1 className="font-display text-xl font-bold text-[var(--ink)]">
           Something went wrong
         </h1>
-        <p className="mt-2 text-sm text-gray-600">
+        <p className="mt-2 text-sm leading-relaxed text-[var(--ink-muted)]">
           This part of the app hit an error. The rest of the app is still
           running.
         </p>
         {/* Dev only: messages can carry API responses and other internals. */}
         {import.meta.env.DEV ? (
-          <pre className="mt-4 overflow-x-auto rounded bg-gray-100 p-3 text-left text-xs text-gray-800">
+          <pre className="mt-4 overflow-x-auto rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] p-3 text-left text-xs text-[var(--ink)]">
             {error.message || String(error)}
           </pre>
         ) : null}
         <button
           type="button"
           onClick={resetError}
-          className="mt-4 rounded bg-gray-900 px-4 py-2 text-sm text-white hover:bg-gray-700"
+          className="focus-ring mt-5 min-h-[44px] rounded-xl bg-[var(--brand)] px-5 py-2.5 text-sm font-bold text-[var(--brand-ink)] transition-colors hover:bg-[var(--brand-hover)]"
         >
           Try again
         </button>

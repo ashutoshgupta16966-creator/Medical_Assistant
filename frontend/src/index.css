@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
@@ -26,6 +25,7 @@
   --color-destructive: hsl(var(--destructive));
   --color-destructive-foreground: hsl(var(--destructive-foreground));
   --font-sans: var(--app-font-sans);
+  --font-display: var(--app-font-display);
   --font-serif: var(--app-font-serif);
   --font-mono: var(--app-font-mono);
   --radius-sm: calc(var(--radius) - 4px);
@@ -35,108 +35,234 @@
 }
 
 :root {
-  --background: 180 50% 96%; /* #EFFAFA airy aqua canvas */
-  --foreground: 186 55% 10%;
-  --border: 182 38% 84%;
-  --input: 182 38% 84%;
-  --ring: 175 84% 36%;
-  --card: 0 0% 100%; /* #FFFFFF */
-  --card-foreground: 186 55% 10%;
-  --card-border: 182 38% 84%;
+  /* Semantic surface & ink tokens (Light) */
+  --surface-canvas: #F6F9F8;
+  --surface-card: #FFFFFF;
+  --surface-subtle: #EFF5F4;
+  --surface-hover: #E6F0EE;
+  --line: #D5E2DF;
+  --line-control: #8EA8A4;
+  --ink: #0F2624;
+  --ink-muted: #47615E;
+
+  /* Semantic brand & status tokens (Light) */
+  --brand: #0B6E69;
+  --brand-hover: #095955;
+  --brand-ink: #FFFFFF;
+  --brand-soft: #E8F3F1;
+  --brand-soft-ink: #0B4643;
+  --chat-accent: #3730A3;
+  --chat-soft: #EEF0FB;
+  --chat-soft-ink: #2E288A;
+  --safe-bg: #E9F6F0;
+  --safe-ink: #125E44;
+  --safe-line: #B7DEC9;
+  --warn-bg: #FDF6E7;
+  --warn-ink: #5C4008;
+  --warn-line: #E6D2A2;
+  --warn-icon: #A16207;
+  --danger-bg: #FDF0EF;
+  --danger-ink: #8C1D18;
+  --danger-line: #EBC1BD;
+  --danger-action: #B42318;
+  --danger-action-hover: #911B13;
+
+  /* Tailwind/shadcn bridge */
+  --background: 160 20% 97%;
+  --foreground: 175 43% 10%;
+  --border: 166 19% 86%;
+  --input: 171 13% 61%;
+  --ring: 177 82% 24%;
+  --card: 0 0% 100%;
+  --card-foreground: 175 43% 10%;
+  --card-border: 166 19% 86%;
   --popover: 0 0% 100%;
-  --popover-foreground: 186 55% 10%;
-  --primary: 175 84% 34%; /* #0DA094 */
+  --popover-foreground: 175 43% 10%;
+  --primary: 177 82% 24%;
   --primary-foreground: 0 0% 100%;
-  --secondary: 178 48% 92%;
-  --secondary-foreground: 182 65% 20%;
-  --muted: 180 32% 93%;
-  --muted-foreground: 186 22% 38%;
-  --accent: 38 92% 91%;
-  --accent-foreground: 32 75% 28%;
-  --destructive: 2 76% 52%;
+  --secondary: 169 32% 93%;
+  --secondary-foreground: 177 73% 16%;
+  --muted: 170 22% 95%;
+  --muted-foreground: 173 16% 33%;
+  --accent: 41 85% 95%;
+  --accent-foreground: 40 84% 20%;
+  --destructive: 4 76% 40%;
   --destructive-foreground: 0 0% 100%;
-  --app-font-sans: 'DM Sans', sans-serif;
+
+  --app-font-sans: 'Noto Sans', 'Noto Sans Devanagari', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --app-font-display: 'Plus Jakarta Sans', 'Noto Sans Devanagari', 'Noto Sans', system-ui, -apple-system, sans-serif;
   --app-font-serif: Georgia, serif;
-  --app-font-mono: 'DM Sans', monospace;
-  --radius: 0.8rem;
-  --elevate-1: rgba(13, 148, 136, 0.06);
-  --elevate-2: rgba(6, 182, 212, 0.12);
+  --app-font-mono: 'Noto Sans', monospace;
+  --radius: 0.75rem;
 }
 
 .dark {
-  --background: 187 68% 5%; /* #041315 deep dark teal-black canvas */
-  --foreground: 180 42% 95%; /* crisp readable off-white */
-  --border: 186 48% 20%; /* #1A434B */
-  --input: 186 48% 20%;
-  --ring: 184 90% 45%;
-  --card: 187 52% 10%; /* #0C2529 elevated card fill */
-  --card-foreground: 180 42% 95%;
-  --card-border: 186 48% 20%;
-  --popover: 187 52% 10%;
-  --popover-foreground: 180 42% 95%;
-  --primary: 184 90% 45%; /* #0BCAD9 */
-  --primary-foreground: 187 70% 7%;
-  --secondary: 187 46% 14%;
-  --secondary-foreground: 174 75% 80%;
-  --muted: 187 44% 13%;
-  --muted-foreground: 182 24% 72%;
-  --accent: 38 55% 20%;
-  --accent-foreground: 38 92% 85%;
-  --destructive: 4 74% 58%;
+  /* Semantic surface & ink tokens (Dark) */
+  --surface-canvas: #0B1617;
+  --surface-card: #112122;
+  --surface-subtle: #172C2E;
+  --surface-hover: #1E373A;
+  --line: #223C3E;
+  --line-control: #4A6E70;
+  --ink: #ECF4F3;
+  --ink-muted: #9AB4B2;
+
+  /* Semantic brand & status tokens (Dark) */
+  --brand: #4FD1C5;
+  --brand-hover: #38B2AC;
+  --brand-ink: #06201F;
+  --brand-soft: #163535;
+  --brand-soft-ink: #7CE3DA;
+  --chat-accent: #A5B4FC;
+  --chat-soft: #1E2440;
+  --chat-soft-ink: #C7D2FE;
+  --safe-bg: #132C24;
+  --safe-ink: #8EE2C0;
+  --safe-line: #245243;
+  --warn-bg: #252013;
+  --warn-ink: #F5DFA4;
+  --warn-line: #4F4324;
+  --warn-icon: #F2C14E;
+  --danger-bg: #2A1717;
+  --danger-ink: #F9C4C0;
+  --danger-line: #5E2E2C;
+  --danger-action: #DC2626;
+  --danger-action-hover: #B91C1C;
+
+  /* Tailwind/shadcn bridge */
+  --background: 185 35% 7%;
+  --foreground: 173 28% 94%;
+  --border: 184 30% 19%;
+  --input: 183 21% 36%;
+  --ring: 174 59% 56%;
+  --card: 184 33% 10%;
+  --card-foreground: 173 28% 94%;
+  --card-border: 184 30% 19%;
+  --popover: 184 33% 10%;
+  --popover-foreground: 173 28% 94%;
+  --primary: 174 59% 56%;
+  --primary-foreground: 178 68% 7%;
+  --secondary: 180 41% 15%;
+  --secondary-foreground: 175 65% 69%;
+  --muted: 185 33% 14%;
+  --muted-foreground: 175 15% 65%;
+  --accent: 43 32% 11%;
+  --accent-foreground: 44 80% 80%;
+  --destructive: 0 72% 51%;
   --destructive-foreground: 0 0% 100%;
-  --app-font-sans: 'DM Sans', sans-serif;
-  --app-font-serif: Georgia, serif;
-  --app-font-mono: 'DM Sans', monospace;
-  --radius: 0.8rem;
-  --elevate-1: rgba(0, 0, 0, 0.3);
-  --elevate-2: rgba(0, 0, 0, 0.5);
+
   color-scheme: dark;
 }
 
 @layer base {
-  * { @apply border-border; }
-  html { scroll-behavior: smooth; }
-  body { @apply font-sans antialiased bg-background text-foreground; }
-  button, input { font: inherit; }
+  * {
+    @apply border-border;
+  }
+  html {
+    scroll-behavior: smooth;
+    font-size: 16px;
+  }
+  body {
+    background-color: var(--surface-canvas);
+    color: var(--ink);
+    font-family: var(--app-font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+}
+
+.font-display {
+  font-family: var(--app-font-display);
+}
+
+.card-surface {
+  background-color: var(--surface-card);
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 2px rgba(15, 38, 36, 0.04), 0 8px 24px -16px rgba(15, 38, 36, 0.12);
+}
+
+.dark .card-surface {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 12px 28px -18px rgba(0, 0, 0, 0.55);
+}
+
+.focus-ring:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }
 
 @keyframes rise-in {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
+
 @keyframes soft-pulse {
-  0%, 100% { opacity: .5; }
-  50% { opacity: 1; }
+  0%, 100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
 }
-@keyframes arrow-nudge-left {
-  0%, 100% { transform: translateX(0); }
-  50% { transform: translateX(-3px); }
+
+.rise-in {
+  animation: rise-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-@keyframes arrow-nudge-right {
-  0%, 100% { transform: translateX(0); }
-  50% { transform: translateX(3px); }
+
+.soft-pulse {
+  animation: soft-pulse 1.5s ease-in-out infinite;
 }
-.rise-in { animation: rise-in .55s cubic-bezier(.22,1,.36,1) both; }
-.soft-pulse { animation: soft-pulse 1.5s ease-in-out infinite; }
-.arrow-nudge-left { animation: arrow-nudge-left 1.8s ease-in-out infinite; }
-.arrow-nudge-right { animation: arrow-nudge-right 1.8s ease-in-out infinite; }
-.font-display { font-family: 'Manrope', sans-serif; }
-.focus-ring:focus-visible { outline: 3px solid hsl(var(--ring) / .28); outline-offset: 3px; }
-.surface-shadow { box-shadow: 0 18px 50px rgba(23, 69, 62, .07), 0 2px 8px rgba(23, 69, 62, .04); }
-.dotted-grid {
-  background-image: radial-gradient(hsl(var(--primary) / .12) 1px, transparent 1px);
-  background-size: 18px 18px;
+
+/* Accessibility: Large Text Mode tailored for elderly and low-vision readers */
+.large-text {
+  font-size: 1.12rem;
 }
-.large-text :is(p, button, a, li) { font-size: 1.08em; }
-.large-text :is(h1, h2, h3) { font-size: 1.05em; }
+.large-text :is(p, li, input, textarea, select) {
+  font-size: 1.1em;
+  line-height: 1.65;
+}
+.large-text :is(button, a) {
+  font-size: 1.04em;
+}
+.large-text :is(h1, h2, h3) {
+  letter-spacing: -0.025em;
+}
+
+/* Ensure QR modal frame stays crisp black-on-white regardless of theme */
+.qr-white-frame {
+  background-color: #FFFFFF !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 @media print {
-  body { background: #fff !important; }
-  body * { visibility: hidden !important; }
-  [data-print-result], [data-print-result] * { visibility: visible !important; }
+  body {
+    background: #FFFFFF !important;
+  }
+  body * {
+    visibility: hidden !important;
+  }
+  [data-print-result], [data-print-result] * {
+    visibility: visible !important;
+  }
   [data-print-result] {
     position: absolute !important;
     inset: 0 !important;
@@ -145,297 +271,7 @@
     box-shadow: none !important;
     border-radius: 0 !important;
   }
-  [data-print-hide] { display: none !important; }
-}
-
-/* ==========================================================================
-   Comprehensive Dark Theme Styles
-   ========================================================================== */
-
-/* Overall App Background and Card Surface */
-.dark body {
-  background-color: #041315 !important;
-  color: #ECF9F9 !important;
-}
-
-.dark .surface-shadow {
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.48), 0 2px 10px rgba(0, 0, 0, 0.3) !important;
-}
-
-/* Base Cards & Sections (keep .qr-white-frame strictly #FFFFFF for scannability) */
-.dark .bg-white:not(.qr-white-frame),
-.dark .bg-white\/75,
-.dark .bg-white\/70,
-.dark .bg-white\/95 {
-  background-color: #102A2E !important;
-  border-color: #1F4248 !important;
-}
-
-.dark .border-\[\#dcebe6\],
-.dark .border-\[\#dcebe5\],
-.dark .border-\[\#d9eaee\],
-.dark .border-\[\#d6e7eb\],
-.dark .border-\[\#cfe3dc\],
-.dark .border-\[\#dfece7\],
-.dark .border-\[\#dfebe7\],
-.dark .border-\[\#e5efeb\],
-.dark .border-\[\#e0ece8\],
-.dark .border-\[\#d9e1e5\],
-.dark .border-\[\#c8e1ea\],
-.dark .border-\[\#c9e2da\],
-.dark .border-\[\#a9d1c5\],
-.dark .border-\[\#edf2ef\] {
-  border-color: #1F4248 !important;
-}
-
-/* Card inner header rows & containers */
-.dark .bg-\[\#f8fcfa\],
-.dark .bg-\[\#f5fbfc\],
-.dark .bg-\[\#f3f8f6\],
-.dark .bg-\[\#f6fcfa\],
-.dark .bg-\[\#f5f8f9\],
-.dark .bg-\[\#f1f6f4\],
-.dark .bg-\[\#edf7f3\] {
-  background-color: #0D2226 !important;
-}
-
-/* Headings in dark mode (crisp readable off-white) */
-.dark .text-\[\#183f3a\],
-.dark .text-\[\#1c403b\],
-.dark .text-\[\#173d37\],
-.dark .text-\[\#2b5148\],
-.dark .text-\[\#2d534b\],
-.dark .text-\[\#3a5d55\],
-.dark .text-\[\#24564d\],
-.dark .text-\[\#163630\],
-.dark .text-\[\#2c5967\] {
-  color: #ECF9F9 !important;
-}
-
-/* Muted / Secondary Body Text in dark mode */
-.dark .text-\[\#5f7a82\],
-.dark .text-\[\#62808a\],
-.dark .text-\[\#557680\],
-.dark .text-\[\#607a74\],
-.dark .text-\[\#728b85\],
-.dark .text-\[\#718d85\],
-.dark .text-\[\#78958d\],
-.dark .text-\[\#64847c\],
-.dark .text-\[\#91aaa4\],
-.dark .text-\[\#88a19b\],
-.dark .text-\[\#89a49d\],
-.dark .text-\[\#92aaa4\],
-.dark .text-\[\#9ab2ac\],
-.dark .text-\[\#6d7f88\],
-.dark .text-\[\#55756c\],
-.dark .text-\[\#55756d\],
-.dark .text-\[\#47756b\],
-.dark .text-\[\#3f7787\],
-.dark .text-\[\#367586\],
-.dark .text-\[\#6e8a96\],
-.dark .text-\[\#526a74\] {
-  color: #A6C8CC !important;
-}
-
-/* Teal/Green Brand Accent buttons and highlights */
-.dark .bg-\[\#075e54\] {
-  background-color: #0c6b60 !important;
-  color: #ffffff !important;
-}
-.dark .bg-\[\#075e54\]:hover {
-  background-color: #0e7d70 !important;
-}
-.dark .text-\[\#075e54\],
-.dark .text-\[\#0b7665\],
-.dark .text-\[\#16836d\],
-.dark .text-\[\#19836e\],
-.dark .text-\[\#3b917c\],
-.dark .text-\[\#2c9278\],
-.dark .text-\[\#4e9986\],
-.dark .text-\[\#27685b\] {
-  color: #38c8a8 !important;
-}
-.dark .bg-\[\#e6f5ef\],
-.dark .bg-\[\#dff4ed\],
-.dark .bg-\[\#eaf8f2\],
-.dark .bg-\[\#dff3eb\] {
-  background-color: #14322a !important;
-  color: #5eead4 !important;
-}
-
-/* ==========================================================================
-   Section Accent Colors (What it helps with, How to use, Dosage, Important notes)
-   Muted/darker variants that look distinct without glowing harshly
-   ========================================================================== */
-
-/* 1. What it helps with / Treats (Teal/Green) */
-.dark .border-\[\#57b396\] {
-  border-color: #2e7d69 !important;
-}
-.dark .border-\[\#57b396\].bg-\[\#f8fcfa\],
-.dark .bg-\[\#f8fcfa\].border-\[\#57b396\] {
-  background-color: #132420 !important;
-}
-.dark .text-\[\#277f6b\] {
-  color: #4ed2af !important;
-}
-.dark .text-\[\#244f47\] {
-  color: #d6f6ed !important;
-}
-
-/* 2. How to use (Blue) */
-.dark .border-\[\#78b7ca\] {
-  border-color: #397486 !important;
-}
-.dark .border-\[\#78b7ca\].bg-\[\#f2f9fc\],
-.dark .bg-\[\#f2f9fc\].border-\[\#78b7ca\] {
-  background-color: #12222b !important;
-}
-.dark .text-\[\#397e91\] {
-  color: #5bc1dc !important;
-}
-.dark .text-\[\#314b49\] {
-  color: #d3edf5 !important;
-}
-
-/* 3. Dosage (Gold) */
-.dark .border-\[\#d6b34f\] {
-  border-color: #8c732f !important;
-}
-.dark .border-\[\#d6b34f\].bg-\[\#fffbf2\],
-.dark .bg-\[\#fffbf2\].border-\[\#d6b34f\] {
-  background-color: #241e10 !important;
-}
-.dark .text-\[\#987325\],
-.dark .text-\[\#997126\] {
-  color: #e2ba58 !important;
-}
-
-/* 4. Important Notes (Purple) */
-.dark .border-\[\#b8a3c8\] {
-  border-color: #725985 !important;
-}
-.dark .border-\[\#b8a3c8\].bg-\[\#fbf8fd\],
-.dark .bg-\[\#fbf8fd\].border-\[\#b8a3c8\] {
-  background-color: #201728 !important;
-}
-.dark .text-\[\#76618c\] {
-  color: #c1a0e0 !important;
-}
-.dark .text-\[\#443b4d\] {
-  color: #ecdcf9 !important;
-}
-.dark .bg-\[\#8e76a5\] {
-  background-color: #9f7fc2 !important;
-}
-
-/* Expiry Check Aside & Pills */
-.dark .bg-\[\#fbfdfc\] {
-  background-color: #162025 !important;
-}
-.dark .border-\[\#e6efeb\] {
-  border-color: #273740 !important;
-}
-.dark .text-\[\#674b52\] {
-  color: #d49ba6 !important;
-}
-.dark .text-\[\#80636a\],
-.dark .text-\[\#8d626c\] {
-  color: #bfa1a8 !important;
-}
-.dark .text-\[\#355c53\] {
-  color: #86dfcb !important;
-}
-
-/* Expiry Status Badges */
-.dark .bg-\[\#fff8e8\] {
-  background-color: #2d2411 !important;
-  color: #e2ba58 !important;
-}
-.dark .bg-\[\#fff0ed\] {
-  background-color: #2e1515 !important;
-  color: #f87171 !important;
-}
-
-/* Form Controls: Selects, Inputs */
-.dark select,
-.dark input {
-  background-color: #172126 !important;
-  color: #e5edf0 !important;
-  border-color: #283a43 !important;
-}
-.dark select:focus,
-.dark input:focus {
-  border-color: #38c8a8 !important;
-}
-
-/* Dotted Grid Uploader */
-.dark .dotted-grid {
-  background-image: radial-gradient(hsl(180 75% 48% / 0.16) 1px, transparent 1px) !important;
-  background-color: #0C2125 !important;
-  border-color: #1F5158 !important;
-}
-
-/* Onboarding & Alert Banners */
-.dark .bg-\[\#e4f6f9\] {
-  background-color: #132731 !important;
-  border-color: #204555 !important;
-  color: #6ec5d8 !important;
-}
-.dark .bg-\[\#fff4f1\] {
-  background-color: #2b1716 !important;
-  border-color: #572723 !important;
-  color: #fca5a5 !important;
-}
-.dark .bg-\[\#f3f9fd\] {
-  background-color: #14232c !important;
-  border-color: #233e4d !important;
-}
-.dark .bg-\[\#e0f0fa\] {
-  background-color: #1c3240 !important;
-  color: #6ec5d8 !important;
-}
-
-/* Emergency Helpline Card (Coral-red strictly for Emergency) */
-.dark [data-testid="card-emergency-helpline"] {
-  background-color: #102A2E !important;
-  border-color: #5C2B2C !important;
-  border-left-color: #FF6B6B !important;
-  border-top-color: #FF6B6B !important;
-}
-.dark [data-testid="card-emergency-helpline"] .bg-\[\#fce3d9\] {
-  background-color: #3D1F21 !important;
-  color: #FF8585 !important;
-}
-.dark [data-testid="card-emergency-helpline"] a {
-  background-color: #331B1C !important;
-  border-color: #6B3133 !important;
-  color: #FFB4B4 !important;
-}
-.dark [data-testid="card-emergency-helpline"] a:hover {
-  background-color: #422224 !important;
-}
-
-/* Read Aloud controls */
-.dark .bg-\[\#f4fafc\] {
-  background-color: #142127 !important;
-  border-color: #273740 !important;
-}
-.dark .bg-\[\#eff5ff\] {
-  background-color: #152438 !important;
-  color: #60a5fa !important;
-  border-color: #254166 !important;
-}
-.dark .bg-\[\#fff5f4\] {
-  background-color: #291717 !important;
-  color: #f87171 !important;
-  border-color: #552828 !important;
-}
-
-/* History filter & cards */
-.dark .bg-\[\#f3fafc\],
-.dark .bg-\[\#f2f9fc\] {
-  background-color: #142127 !important;
-  border-color: #273740 !important;
-  color: #5bc1dc !important;
+  [data-print-hide] {
+    display: none !important;
+  }
 }
