@@ -1,4 +1,4 @@
-const CACHE_NAME = 'medical-assistant-shell-v2';
+const CACHE_NAME = 'medical-assistant-shell-v3';
 
 function getScopePath() {
   try {
@@ -17,6 +17,9 @@ self.addEventListener('install', (event) => {
     `${base}manifest.json`,
     `${base}icon-192.png`,
     `${base}icon-512.png`,
+    `${base}apple-touch-icon.png`,
+    `${base}favicon-32.png`,
+    `${base}favicon-64.png`,
   ];
 
   event.waitUntil(
